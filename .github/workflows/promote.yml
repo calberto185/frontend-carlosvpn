@@ -1,0 +1,11 @@
+# No lleva lógica propia: llama al workflow reutilizable de infra-carlosvpn.
+name: Promover master a prod-VPN
+on:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  promote:
+    uses: calberto185/infra-carlosvpn/.github/workflows/promote.yml@v1

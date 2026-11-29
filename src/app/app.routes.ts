@@ -1,0 +1,21 @@
+import { Routes } from '@angular/router';
+import { authGuard, permGuard } from './core/guards';
+
+// Cada pantalla se carga bajo demanda y exige el permiso "ver" de su clave (la misma que usa el backend).
+export const routes: Routes = [
+  { path: 'login', loadComponent: () => import('./pages/login').then((m) => m.Login) },
+  {
+    path: '', canActivate: [authGuard], loadComponent: () => import('./layout/shell').then((m) => m.Shell),
+    children: [
+      { path: '', pathMatch: 'full', loadComponent: () => import('./pages/dashboard').then((m) => m.Dashboard) },
+      { path: 'clients', canActivate: [permGuard('clients')], loadComponent: () => import('./pages/clients').then((m) => m.Clients) },
+      { path: 'subscriptions', canActivate: [permGuard('subscriptions')], loadComponent: () => import('./pages/subscriptions').then((m) => m.Subscriptions) },
+      { path: 'plans', canActivate: [permGuard('settings/plans')], loadComponent: () => import('./pages/plans').then((m) => m.Plans) },
+      { path: 'servers', canActivate: [permGuard('settings/servers')], loadComponent: () => import('./pages/servers').then((m) => m.Servers) },
+      { path: 'activity', canActivate: [permGuard('activity')], loadComponent: () => import('./pages/activity').then((m) => m.Activity) },
+      { path: 'roles', canActivate: [permGuard('roles')], loadComponent: () => import('./pages/roles').then((m) => m.Roles) },
+      { path: 'users', canActivate: [permGuard('users')], loadComponent: () => import('./pages/users').then((m) => m.Users) },
+    ],
+  },
+  { path: '**', redirectTo: '' },
+];
