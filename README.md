@@ -18,3 +18,4 @@ npm run build
 ## Despliegue
 
 `master` → PR automático a `prod-VPN` → al aprobarlo, el workflow reutilizable de `infra-carlosvpn` construye la imagen, la despliega en el VPS y comprueba que responde.
+
