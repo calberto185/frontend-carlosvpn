@@ -5,7 +5,7 @@ import { Auth } from '../core/auth';
 import { Act } from '../shared/act';
 import { I18n, LANGS, TPipe } from '../i18n/i18n';
 
-const CURRENCIES = ['USD', 'EUR', 'RUB', 'PEN', 'USDT'];
+const FALLBACK_CURRENCIES = ['USD', 'EUR', 'RUB', 'PEN', 'USDT'];
 const blank = () => ({
   id: '', names: {} as Record<string, string>, descriptions: {} as Record<string, string>, features: {} as Record<string, string>,
   amount: 0, currency: 'USD', duration_days: 30, trafficMode: 'unlimited', gb: 100, hwid_limit: 3, panel_ids: [] as string[],
@@ -42,7 +42,7 @@ const blank = () => ({
         <fieldset [disabled]="!canSave()" class="grid gap-3 sm:grid-cols-3">
           <label class="form-control"><span class="label-text">{{ 'plans.id' | t }}</span><input class="input input-bordered" [(ngModel)]="f.id" [disabled]="editing()" /></label>
           <label class="form-control"><span class="label-text">{{ 'plans.price' | t }}</span><input class="input input-bordered" type="number" min="0" step="0.01" [(ngModel)]="f.amount" /></label>
-          <label class="form-control"><span class="label-text">{{ 'plans.currency' | t }}</span><select class="select select-bordered" [(ngModel)]="f.currency">@for (c of currencies; track c) { <option>{{ c }}</option> }</select></label>
+          <label class="form-control"><span class="label-text">{{ 'plans.currency' | t }}</span><select class="select select-bordered" [(ngModel)]="f.currency">@for (c of currencies(); track c) { <option>{{ c }}</option> }</select></label>
           <label class="form-control"><span class="label-text">{{ 'plans.duration' | t }} ({{ 'common.days' | t }})</span><input class="input input-bordered" type="number" min="1" max="3650" [(ngModel)]="f.duration_days" /></label>
           <label class="form-control"><span class="label-text">{{ 'plans.traffic' | t }}</span><select class="select select-bordered" [(ngModel)]="f.trafficMode"><option value="unlimited">{{ 'plans.unlimited' | t }}</option><option value="quota">{{ 'plans.quota' | t }}</option></select></label>
           @if (f.trafficMode === 'quota') { <label class="form-control"><span class="label-text">{{ 'plans.gb' | t }}</span><input class="input input-bordered" type="number" min="1" [(ngModel)]="f.gb" /></label> } @else { <div></div> }
@@ -67,11 +67,12 @@ const blank = () => ({
           <div class="sm:col-span-3 border-t border-base-300 pt-3">
             <div class="flex items-center gap-2 mb-2"><span class="font-semibold grow">{{ 'plans.countryPrices' | t }}</span><button type="button" class="btn btn-xs" (click)="addCountry()">+ {{ 'plans.addCountry' | t }}</button></div>
             @for (c of f.country_prices; track $index) {
-              <div class="flex gap-2 mb-1"><input class="input input-bordered input-sm w-20 uppercase" maxlength="2" placeholder="PE" [(ngModel)]="c.country" />
+              <div class="flex gap-2 mb-1"><input class="input input-bordered input-sm w-20 uppercase" maxlength="2" placeholder="PE" list="plan-countries" [(ngModel)]="c.country" />
                 <input class="input input-bordered input-sm w-28" type="number" min="0" step="0.01" [(ngModel)]="c.amount" />
-                <select class="select select-bordered select-sm" [(ngModel)]="c.currency">@for (x of currencies; track x) { <option>{{ x }}</option> }</select>
+                <select class="select select-bordered select-sm" [(ngModel)]="c.currency">@for (x of currencies(); track x) { <option>{{ x }}</option> }</select>
                 <button type="button" class="btn btn-ghost btn-sm text-error" (click)="f.country_prices.splice($index, 1)">✕</button></div>
             }
+            <datalist id="plan-countries">@for (x of countryOpts(); track x.code) { <option [value]="x.code">{{ x.name }}</option> }</datalist>
           </div>
         </fieldset>
         <div class="modal-action"><button class="btn" (click)="modal.set(false)">{{ 'common.close' | t }}</button>
@@ -82,7 +83,7 @@ const blank = () => ({
 export class Plans implements OnInit {
   private api = inject(Api); private act = inject(Act);
   auth = inject(Auth); i18n = inject(I18n);
-  langs = LANGS; currencies = CURRENCIES;
+  langs = LANGS; currencies = signal<string[]>(FALLBACK_CURRENCIES); countryOpts = signal<{ code: string; name: string }[]>([]);
   list = signal<any[]>([]); panels = signal<any[]>([]); modal = signal(false); editing = signal(false); el = signal('es');
   f: any = blank();
   canSave = () => this.auth.can('settings/plans', this.editing() ? 'update' : 'create');
@@ -90,6 +91,11 @@ export class Plans implements OnInit {
 
   async ngOnInit() {
     await this.load();
+    // Monedas y países reales del catálogo mundial (si el rol puede verlos).
+    if (this.auth.can('settings/countries')) {
+      const c = await this.api.get('/api/countries').catch(() => null);
+      if (c) { this.currencies.set(c.currencies); this.countryOpts.set(c.countries.map((x: any) => ({ code: x.code, name: x.name }))); }
+    }
     if (this.auth.can('settings/servers')) { const r = await this.act.run(() => this.api.get('/api/panels')); if (r) this.panels.set(r.panels); }
   }
   async load() { const r = await this.act.run(() => this.api.get('/api/plans')); if (r) this.list.set(r.plans); }

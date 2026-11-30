@@ -37,6 +37,10 @@ export class Dashboard implements OnInit {
           { label: 'dash.expired', value: subs.filter((s) => exp(s) <= now).length, cls: 'text-error' });
       }
     }
+    if (this.auth.can('payments')) {
+      const r = await this.act.run(() => this.api.get('/api/payments', { state: 'verifying', limit: '500' }));
+      if (r) out.push({ label: 'dash.toVerify', value: r.payments.length, cls: r.payments.length ? 'text-warning' : '' });
+    }
     if (this.auth.can('settings/servers')) {
       const r = await this.act.run(() => this.api.get('/api/panels'));
       if (r) out.push({ label: 'dash.panels', value: r.panels.length });
