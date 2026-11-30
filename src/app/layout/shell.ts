@@ -12,6 +12,7 @@ const NAV = [
   { path: '/payment-methods', key: 'settings/payment-methods', label: 'nav.methods' },
   { path: '/countries', key: 'settings/countries', label: 'nav.countries' },
   { path: '/servers', key: 'settings/servers', label: 'nav.panels' },
+  { path: '/notifications', key: 'notifications', label: 'nav.notifications' },
   { path: '/activity', key: 'activity', label: 'nav.activity' },
   { path: '/roles', key: 'roles', label: 'nav.roles' },
   { path: '/users', key: 'users', label: 'nav.users' },

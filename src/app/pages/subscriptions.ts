@@ -20,8 +20,8 @@ import { I18n, LANGS, TPipe } from '../i18n/i18n';
           @for (s of list(); track s.id) {
             <tr class="hover cursor-pointer" (click)="openDetail(s.id)">
               <td><div class="font-medium">{{ s.label || s.id.slice(0, 8) }}</div><div class="text-xs opacity-60 mono">{{ s.token_prefix }}…</div></td>
-              <td><span class="badge" [class]="s.status === 'active' ? 'badge-success' : 'badge-warning'">{{ 'status.' + s.status | t }}</span></td>
-              <td [class.text-error]="expired(s)">{{ i18n.day(s.expires_at) }}</td>
+              <td><span class="badge" [class]="badgeCls(s)">{{ 'status.' + shown(s) | t }}</span></td>
+              <td [class.text-error]="s.phase === 'expired' || s.phase === 'grace'">{{ i18n.day(s.expires_at) }}</td>
               <td>{{ s.plan_id || '—' }}</td><td>{{ s.panels.join(', ') }}</td>
             </tr>
           } @empty { <tr><td colspan="5" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }
@@ -47,12 +47,12 @@ import { I18n, LANGS, TPipe } from '../i18n/i18n';
     @if (d(); as s) {
       <div class="modal modal-open" (click)="d.set(null)"><div class="modal-box max-w-3xl" (click)="$event.stopPropagation()">
         <h3 class="font-bold text-lg">{{ s.label || s.id.slice(0, 8) }}
-          <span class="badge ms-2" [class]="s.status === 'active' ? 'badge-success' : 'badge-warning'">{{ 'status.' + s.status | t }}</span></h3>
+          <span class="badge ms-2" [class]="badgeCls(s)">{{ 'status.' + shown(s) | t }}</span></h3>
         <p class="text-sm opacity-70 mb-3">{{ 'subs.expires' | t }}: {{ i18n.day(s.expires_at) }} · {{ 'subs.plan' | t }}: {{ s.plan_id || '—' }}</p>
         <div class="text-xs opacity-60 mb-1">{{ 'subs.link' | t }}</div>
         <div class="flex gap-2 items-start"><code class="mono text-xs bg-base-200 rounded p-2 grow">{{ s.url }}</code><button class="btn btn-sm" (click)="act.copy(s.url)">{{ 'common.copy' | t }}</button></div>
         <p class="text-xs opacity-60 mt-1">{{ 'subs.linkWarning' | t }}</p>
-        @if (auth.can('subscriptions', 'update')) {
+        @if (auth.can('subscriptions', 'update') && s.status !== 'revoked') {
           <div class="flex flex-wrap gap-2 mt-4 items-center">
             @if (s.status === 'active') { <button class="btn btn-sm btn-warning" (click)="doAction('suspend')">{{ 'subs.suspend' | t }}</button> }
             @else { <button class="btn btn-sm btn-success" (click)="doAction('resume')">{{ 'subs.resume' | t }}</button> }
@@ -82,6 +82,9 @@ export class Subscriptions implements OnInit {
   act = inject(Act); auth = inject(Auth); i18n = inject(I18n);
   langs = LANGS;
   list = signal<any[]>([]); d = signal<any>(null); hwid = signal<any[]>([]); sync = signal<any[]>([]);
+  // En gracia/vencida se muestra aparte aunque el estado guardado siga "active" (el servicio aún funciona durante la gracia).
+  shown = (s: any) => (s.status === 'active' && (s.phase === 'grace' || s.phase === 'expired') ? (s.phase === 'grace' ? 'grace' : 'expired') : s.status);
+  badgeCls = (s: any) => ({ active: 'badge-success', grace: 'badge-warning', expired: 'badge-error', revoked: 'badge-error' } as Record<string, string>)[this.shown(s)] ?? 'badge-warning';
   newOpen = signal(false); plans = signal<any[]>([]); clients = signal<any[]>([]);
   days = 30; nf: any = { plan_id: '', client_id: '', label: '', language: 'es' };
 
