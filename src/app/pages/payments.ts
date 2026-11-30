@@ -9,7 +9,7 @@ import { I18n, TPipe } from '../i18n/i18n';
 const BADGE: Record<string, string> = { pending: 'badge-ghost', verifying: 'badge-warning', paid: 'badge-success', rejected: 'badge-error', expired: 'badge-neutral' };
 const FBADGE: Record<string, string> = { none: 'badge-warning', processing: 'badge-info', failed: 'badge-error', done: 'badge-success' };
 const STATES = ['pending', 'verifying', 'paid', 'rejected', 'expired'];
-const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', subscription_id: '', reference: '', already_paid: false });
+const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', subscription_id: '', renew_mode: 'new', reference: '', already_paid: false });
 
 @Component({
   selector: 'app-payments',
@@ -58,6 +58,8 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
           @if (p.reference) { <dt class="opacity-60">{{ 'pay.reference' | t }}</dt><dd class="mono break-all">{{ p.reference }}</dd> }
           @if (p.evidence_url) { <dt class="opacity-60">{{ 'pay.evidence' | t }}</dt><dd><a class="link" [href]="p.evidence_url" target="_blank" rel="noopener noreferrer">{{ p.evidence_url }}</a></dd> }
           @if (p.gateway?.url) { <dt class="opacity-60">{{ 'pay.gatewayLink' | t }}</dt><dd><a class="link break-all" [href]="p.gateway.url" target="_blank" rel="noopener noreferrer">{{ p.gateway.provider }}</a></dd> }
+          @if (p.renew_mode === 'keep' || p.renew_mode === 'replace') { <dt class="opacity-60">{{ 'pay.mode' | t }}</dt><dd>{{ (p.renew_mode === 'keep' ? 'pay.modeKeep' : 'pay.modeReplace') | t }}@if (p.replaces_subscription_id) { <span class="opacity-60"> · {{ 'pay.replaces' | t }} <span class="mono">{{ p.replaces_subscription_id.slice(0, 8) }}</span></span> }</dd> }
+          @if (p.carryover_days) { <dt class="opacity-60">{{ 'pay.carryover' | t }}</dt><dd>+{{ p.carryover_days }} {{ 'common.days' | t }}</dd> }
           @if (p.note) { <dt class="opacity-60">{{ 'clients.notes' | t }}</dt><dd>{{ p.note }}</dd> }
           <dt class="opacity-60">{{ 'pay.created' | t }}</dt><dd>{{ i18n.date(p.createdAt) }}</dd>
           @if (p.paid_at) { <dt class="opacity-60">{{ 'pay.paidAt' | t }}</dt><dd>{{ i18n.date(p.paid_at) }} · {{ p.confirmed_by }}</dd> }
@@ -93,7 +95,7 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
         <p class="text-xs opacity-70 mb-3">{{ 'pay.registerHint' | t }}</p>
         <div class="grid gap-3 sm:grid-cols-2">
           <label class="form-control sm:col-span-2"><span class="label-text">{{ 'pay.client' | t }}</span>
-            <select class="select select-bordered" [(ngModel)]="f.client_id"><option value="">{{ 'pay.pick' | t }}</option>@for (c of clients(); track c.id) { <option [value]="c.id">{{ c.name }}{{ c.email ? ' · ' + c.email : '' }}</option> }</select></label>
+            <select class="select select-bordered" [(ngModel)]="f.client_id" (ngModelChange)="f.renew_mode = 'new'; f.subscription_id = ''"><option value="">{{ 'pay.pick' | t }}</option>@for (c of clients(); track c.id) { <option [value]="c.id">{{ c.name }}{{ c.email ? ' · ' + c.email : '' }}</option> }</select></label>
           <label class="form-control"><span class="label-text">{{ 'pay.plan' | t }}</span>
             <select class="select select-bordered" [(ngModel)]="f.plan_id"><option value="">{{ 'pay.pick' | t }}</option>@for (p of plans(); track p.id) { <option [value]="p.id">{{ nm(p.names) || p.id }}</option> }</select></label>
           <label class="form-control"><span class="label-text">{{ 'pay.country' | t }}</span>
@@ -102,14 +104,19 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
           <label class="form-control"><span class="label-text">{{ 'pay.method' | t }}</span>
             <select class="select select-bordered" [(ngModel)]="f.method_id"><option value="">{{ 'pay.pick' | t }}</option>@for (m of methodsForCountry(); track m.id) { <option [value]="m.id">{{ nm(m.names) || m.id }}</option> }</select></label>
           @if (subsOfClient().length) {
-            <label class="form-control"><span class="label-text">{{ 'pay.renew' | t }}</span>
-              <select class="select select-bordered" [(ngModel)]="f.subscription_id"><option value="">{{ 'common.none' | t }}</option>@for (s of subsOfClient(); track s.id) { <option [value]="s.id">{{ s.label || s.id.slice(0, 8) }}</option> }</select></label>
+            <label class="form-control sm:col-span-2"><span class="label-text">{{ 'pay.mode' | t }}</span>
+              <select class="select select-bordered" name="renew_mode" [(ngModel)]="f.renew_mode" (ngModelChange)="f.subscription_id = ''">
+                <option value="new">{{ 'pay.modeNew' | t }}</option><option value="keep">{{ 'pay.modeKeep' | t }}</option><option value="replace">{{ 'pay.modeReplace' | t }}</option></select></label>
+            @if (f.renew_mode !== 'new') {
+              <label class="form-control sm:col-span-2"><span class="label-text">{{ 'pay.subscription' | t }}</span>
+                <select class="select select-bordered" name="subscription_id" [(ngModel)]="f.subscription_id"><option value="">{{ 'pay.pick' | t }}</option>@for (s of subsOfClient(); track s.id) { <option [value]="s.id">{{ s.label || s.id.slice(0, 8) }} · {{ 'subs.expires' | t }} {{ i18n.day(s.expires_at) }}</option> }</select></label>
+            }
           }
           <label class="form-control sm:col-span-2"><span class="label-text">{{ 'pay.reference' | t }}</span><input class="input input-bordered" maxlength="200" [(ngModel)]="f.reference" /></label>
           <label class="label cursor-pointer justify-start gap-2 sm:col-span-2"><input type="checkbox" class="toggle toggle-success toggle-sm" [(ngModel)]="f.already_paid" /><span class="label-text">{{ 'pay.alreadyPaid' | t }}</span></label>
         </div>
         <div class="modal-action"><button class="btn" (click)="modal.set(false)">{{ 'common.cancel' | t }}</button>
-          <button class="btn btn-primary" [disabled]="!f.client_id || !f.plan_id || !f.country || !f.method_id" (click)="create()">{{ 'common.create' | t }}</button></div>
+          <button class="btn btn-primary" [disabled]="!f.client_id || !f.plan_id || !f.country || !f.method_id || (f.renew_mode !== 'new' && !f.subscription_id)" (click)="create()">{{ 'common.create' | t }}</button></div>
       </div></div>
     }`,
 })
@@ -137,7 +144,7 @@ export class Payments implements OnInit {
     const c = String(this.f.country || '').toUpperCase();
     return this.methods().filter((m) => m.active && (m.ready !== false) && (!m.countries?.length || m.countries.includes(c)));
   };
-  subsOfClient = () => this.subs().filter((s) => s.client_id && s.client_id === this.f.client_id);
+  subsOfClient = () => this.subs().filter((s) => s.client_id && s.client_id === this.f.client_id && s.status !== 'revoked');
 
   async ngOnInit() {
     if (this.auth.can('clients', 'view')) { const r = await this.api.get('/api/clients').catch(() => null); if (r) this.clients.set(r.clients); }
@@ -161,7 +168,7 @@ export class Payments implements OnInit {
     this.modal.set(true);
   }
   async create() {
-    const b = { ...this.f, country: String(this.f.country).toUpperCase(), subscription_id: this.f.subscription_id || undefined, reference: this.f.reference || undefined };
+    const b = { ...this.f, country: String(this.f.country).toUpperCase(), renew_mode: this.f.renew_mode, subscription_id: this.f.renew_mode === 'new' ? undefined : this.f.subscription_id, reference: this.f.reference || undefined };
     const r = await this.act.run(() => this.api.post('/api/payments', b), 'common.saved');
     if (!r) return;
     this.modal.set(false); this.warnIfFailed(r.fulfillment); await this.load();
