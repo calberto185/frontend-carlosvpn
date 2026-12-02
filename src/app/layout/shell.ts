@@ -14,6 +14,7 @@ const NAV = [
   { path: '/countries', key: 'settings/countries', label: 'nav.countries' },
   { path: '/servers', key: 'settings/servers', label: 'nav.panels' },
   { path: '/notifications', key: 'notifications', label: 'nav.notifications' },
+  { path: '/settings', key: 'settings/general', label: 'nav.settings' },
   { path: '/activity', key: 'activity', label: 'nav.activity' },
   { path: '/roles', key: 'roles', label: 'nav.roles' },
   { path: '/users', key: 'users', label: 'nav.users' },

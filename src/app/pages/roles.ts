@@ -9,6 +9,8 @@ const SCREENS = [
   { key: 'dashboard', label: 'nav.dashboard' }, { key: 'clients', label: 'nav.clients' }, { key: 'subscriptions', label: 'nav.subscriptions' },
   { key: 'settings/plans', label: 'nav.plans' }, { key: 'settings/servers', label: 'nav.panels' }, { key: 'remnawave', label: 'Remnawave' },
   { key: 'activity', label: 'nav.activity' }, { key: 'users', label: 'nav.users' }, { key: 'roles', label: 'nav.roles' },
+  { key: 'payments', label: 'nav.payments' }, { key: 'settings/payment-methods', label: 'nav.methods' }, { key: 'settings/countries', label: 'nav.countries' },
+  { key: 'notifications', label: 'nav.notifications' }, { key: 'settings/general', label: 'nav.settings' },
 ];
 const ACTIONS = ['view', 'create', 'update', 'delete'];
 
