@@ -193,5 +193,6 @@ export const zh: Record<Key, string> = {
   'set.theme.reset': "恢复 Happ 默认颜色",
   'set.themeHint': "创建方法：在 iPhone 的 Happ 设置中长按“Appearance theme”，设计颜色，导出到剪贴板后粘贴到这里。字体大小无法更改：Happ 不支持。",
   'set.themeInvalid': "不是有效的 JSON：请按 Happ 导出的原样粘贴主题。",
+  'set.loadError': "无法从服务器加载设置，因此无法保存。如果刚更新了面板，说明后端还没有这个版本：请部署后端后点击“刷新”。",
   'set.lastChange': "最后修改",
 };

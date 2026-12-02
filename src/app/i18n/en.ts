@@ -193,5 +193,6 @@ export const en: Record<Key, string> = {
   'set.theme.reset': "Reset to Happ's default colors",
   'set.themeHint': "How to create it: in Happ on an iPhone, long-press “Appearance theme” in Settings, design the colors, export to the clipboard and paste it here. Font size can't be changed: Happ doesn't allow it.",
   'set.themeInvalid': "Not valid JSON: paste the theme exactly as Happ exports it.",
+  'set.loadError': "Couldn't load the settings from the server, so nothing can be saved. If you just updated the panel, the backend doesn't have this version yet: deploy the backend and press Refresh.",
   'set.lastChange': "Last change",
 };

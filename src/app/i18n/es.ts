@@ -194,6 +194,7 @@ export const es = {
   'set.theme.reset': "Volver a los colores de Happ por defecto",
   'set.themeHint': "Cómo crear el tema: en Happ de un iPhone, mantén pulsado “Appearance theme” en Ajustes, diseña los colores, exporta al portapapeles y pégalo aquí. El tamaño de letra no se puede cambiar: Happ no lo permite.",
   'set.themeInvalid': "No es un JSON válido: pega el tema tal como lo exporta Happ.",
+  'set.loadError': "No se pudieron cargar los ajustes del servidor, así que no se puede guardar. Si acabas de actualizar el panel, el backend todavía no tiene esta versión: haz el deploy del backend y pulsa Actualizar.",
   'set.lastChange': "Último cambio",
 } as const;
 export type Key = keyof typeof es;

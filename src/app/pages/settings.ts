@@ -27,6 +27,9 @@ const same = (a: Texts, b: Texts) => { const x = clean(a), y = clean(b); return 
   template: `
     <h1 class="text-2xl mb-1">{{ 'set.title' | t }}</h1>
     <p class="text-sm opacity-70 mb-4">{{ 'set.applyHint' | t }}</p>
+    @if (loadError()) {
+      <div class="alert alert-error mb-4 text-sm"><span class="grow">{{ 'set.loadError' | t }}</span><button class="btn btn-sm" (click)="load()">{{ 'common.refresh' | t }}</button></div>
+    }
 
     <div class="grid gap-4 lg:grid-cols-5">
       <div class="card bg-base-100 shadow lg:col-span-3"><div class="card-body gap-4 p-5">
@@ -153,6 +156,7 @@ export class Settings implements OnInit {
   themeMode = signal<ThemeMode>('none');
   themeText = signal('');
   happProvider = signal(true);
+  loadError = signal(false);
 
   canEdit = () => this.auth.can('settings/general', 'update');
   count = computed(() => [...this.f().sub_title].length);
@@ -192,6 +196,8 @@ export class Settings implements OnInit {
   setAnn(v: string) { const l = this.annLang(); this.ann.update((m) => ({ ...m, [l]: v ?? '' })); }
   async load() {
     const r = await this.act.run(() => this.api.get('/api/settings/general'));
+    // Sin datos del servidor no se puede guardar: se dice por qué en vez de dejar el botón apagado sin más.
+    this.loadError.set(!r);
     if (r) this.apply(r);
   }
   private apply(r: { settings: General; defaults: Defaults; limits?: { sub_title?: number; announce?: number }; happ_provider?: boolean }) {
