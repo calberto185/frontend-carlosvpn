@@ -165,4 +165,5 @@ export const zh: Record<Key, string> = {
   'notif.offsets': '通知（相对到期的天数）',
   'status.grace': '宽限期',
   'status.expired': '已到期',
+  'pay.attention': '待处理',
 };

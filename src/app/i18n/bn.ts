@@ -165,4 +165,5 @@ export const bn: Record<Key, string> = {
   'notif.offsets': 'বিজ্ঞপ্তি (মেয়াদের সাপেক্ষে দিন)',
   'status.grace': 'গ্রেস সময়ে',
   'status.expired': 'মেয়াদোত্তীর্ণ',
+  'pay.attention': 'পর্যালোচনার জন্য',
 };
