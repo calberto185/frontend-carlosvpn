@@ -165,4 +165,5 @@ export const ru: Record<Key, string> = {
   'notif.offsets': 'Уведомления (дни относительно окончания)',
   'status.grace': 'Льготный период',
   'status.expired': 'Истекла',
+  'pay.attention': 'На проверку',
 };

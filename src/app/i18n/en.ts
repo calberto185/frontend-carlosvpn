@@ -165,4 +165,5 @@ export const en: Record<Key, string> = {
   'notif.offsets': 'Notices (days relative to expiry)',
   'status.grace': 'In grace',
   'status.expired': 'Expired',
+  'pay.attention': 'To review',
 };

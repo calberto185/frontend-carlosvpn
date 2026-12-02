@@ -1,6 +1,7 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Auth } from '../core/auth';
+import { Attention } from '../core/attention';
 import { I18n, LANGS, TPipe } from '../i18n/i18n';
 
 const NAV = [
@@ -49,15 +50,18 @@ const THEME = 'cvpn_theme';
           <div class="text-xl font-extrabold text-primary px-3 py-3">{{ 'app.name' | t }}</div>
           <ul class="menu gap-1">
             @for (n of items(); track n.path) {
-              <li><a [routerLink]="n.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!n.exact }">{{ n.label | t }}</a></li>
+              <li><a [routerLink]="n.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!n.exact }">{{ n.label | t }}@if (n.path === '/payments' && attention.n() > 0) { <span class="badge badge-warning badge-sm ms-auto" [title]="'pay.attention' | t">{{ attention.n() }}</span> }</a></li>
             }
           </ul>
         </aside>
       </div>
     </div>`,
 })
-export class Shell {
+export class Shell implements OnInit, OnDestroy {
   auth = inject(Auth);
+  attention = inject(Attention);
+  ngOnInit() { this.attention.start(); }
+  ngOnDestroy() { this.attention.stop(); }
   i18n = inject(I18n);
   langs = LANGS;
   // Solo se muestran las secciones que el rol puede ver (el servidor lo vuelve a comprobar en cada llamada).

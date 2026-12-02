@@ -166,5 +166,6 @@ export const es = {
   'notif.offsets': 'Avisos (días respecto al vencimiento)',
   'status.grace': 'En gracia',
   'status.expired': 'Vencida',
+  'pay.attention': 'Por atender',
 } as const;
 export type Key = keyof typeof es;

@@ -165,4 +165,5 @@ export const hi: Record<Key, string> = {
   'notif.offsets': 'सूचनाएँ (समाप्ति के सापेक्ष दिन)',
   'status.grace': 'अनुग्रह अवधि में',
   'status.expired': 'समाप्त',
+  'pay.attention': 'समीक्षा के लिए',
 };

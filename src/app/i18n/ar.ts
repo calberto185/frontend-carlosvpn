@@ -165,4 +165,5 @@ export const ar: Record<Key, string> = {
   'notif.offsets': 'الإشعارات (أيام نسبةً إلى الانتهاء)',
   'status.grace': 'في فترة السماح',
   'status.expired': 'منتهٍ',
+  'pay.attention': 'بانتظار المراجعة',
 };

@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Attention } from '../core/attention';
 import { Api } from '../core/api';
 import { Auth } from '../core/auth';
 import { Act } from '../shared/act';
@@ -21,6 +22,7 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
         <option value="">{{ 'common.all' | t }}</option>@for (s of states; track s) { <option [value]="s">{{ 'st.' + s | t }}</option> }
       </select>
       <input class="input input-bordered input-sm w-44" [placeholder]="'common.search' | t" [ngModel]="q()" (ngModelChange)="q.set($event)" />
+      <button class="btn btn-sm" [class.btn-warning]="state() === 'verifying'" (click)="state.set('verifying')">{{ 'pay.attention' | t }} <span class="badge badge-sm">{{ pending() }}</span></button>
       <button class="btn btn-sm" (click)="load()">{{ 'common.refresh' | t }}</button>
       @if (canNew()) { <button class="btn btn-primary btn-sm" (click)="openNew()">+ {{ 'pay.new' | t }}</button> }
     </div>
@@ -32,7 +34,7 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
           @for (p of shown(); track p.id) {
             <tr class="hover cursor-pointer" (click)="detail.set(p); reason.set(''); rejecting.set(false)">
               <td class="whitespace-nowrap text-xs">{{ i18n.date(p.createdAt) }}</td>
-              <td>{{ clientName(p.client_id) }}<div class="text-xs opacity-60">{{ p.country }} · {{ p.source }}</div></td>
+              <td>{{ p.client?.name || clientName(p.client_id) }}<div class="text-xs opacity-60">{{ who(p) }}</div><div class="text-xs opacity-60">{{ p.country }} · {{ p.source }}</div></td>
               <td>{{ nm(p.plan_snapshot?.names) || p.plan_id }}</td>
               <td class="whitespace-nowrap font-medium">{{ p.amount }} {{ p.currency }}</td>
               <td>{{ nm(p.method_snapshot?.names) || p.method_id }}@if (p.gateway) { <span class="badge badge-outline badge-xs ms-1">{{ 'meth.automatic' | t }}</span> }</td>
@@ -51,7 +53,7 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
           <span class="badge" [class]="badge(p.state_effective)">{{ 'st.' + p.state_effective | t }}</span>
         </div>
         <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt class="opacity-60">{{ 'pay.client' | t }}</dt><dd>{{ clientName(p.client_id) }}</dd>
+          <dt class="opacity-60">{{ 'pay.client' | t }}</dt><dd>{{ p.client?.name || clientName(p.client_id) }}<div class="text-xs opacity-60">{{ who(p) }}</div></dd>
           <dt class="opacity-60">{{ 'pay.country' | t }}</dt><dd>{{ p.country }}</dd>
           <dt class="opacity-60">{{ 'pay.method' | t }}</dt><dd>{{ nm(p.method_snapshot?.names) || p.method_id }}</dd>
           @if (p.method_snapshot?.details?.account) { <dt class="opacity-60">{{ 'meth.account' | t }}</dt><dd class="mono break-all">{{ p.method_snapshot.details.account }}</dd> }
@@ -122,10 +124,12 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
 })
 export class Payments implements OnInit {
   private api = inject(Api); private act = inject(Act); private ui = inject(LoadingService);
-  auth = inject(Auth); i18n = inject(I18n);
+  auth = inject(Auth); i18n = inject(I18n); private attention = inject(Attention);
   states = STATES;
+  pending = computed(() => this.list().filter((p) => p.state_effective === 'verifying').length);
+  who = (p: any) => (p.client ? [p.client.telegram_username ? '@' + p.client.telegram_username : '', p.client.telegram_id ? 'TG ' + p.client.telegram_id : '', p.client.whatsapp, p.client.email].filter(Boolean).join(' · ') : '');
   list = signal<any[]>([]); clients = signal<any[]>([]); plans = signal<any[]>([]); methods = signal<any[]>([]); countries = signal<any[]>([]); subs = signal<any[]>([]);
-  state = signal(''); q = signal(''); detail = signal<any>(null); modal = signal(false); rejecting = signal(false); reason = signal('');
+  state = signal('verifying'); q = signal(''); detail = signal<any>(null); modal = signal(false); rejecting = signal(false); reason = signal('');
   f: any = blank();
   canEdit = () => this.auth.can('payments', 'update');
   canNew = () => this.auth.can('payments', 'create') && this.auth.can('clients', 'view') && this.auth.can('settings/plans', 'view') && this.auth.can('settings/payment-methods', 'view');
@@ -138,7 +142,7 @@ export class Payments implements OnInit {
   shown = computed(() => {
     const st = this.state(), q = this.q().trim().toLowerCase();
     return this.list().filter((p) => (!st || p.state_effective === st)
-      && (!q || [p.id, p.reference, p.method_id, p.plan_id, this.clientName(p.client_id)].some((x) => String(x || '').toLowerCase().includes(q))));
+      && (!q || [p.id, p.reference, p.method_id, p.plan_id, this.clientName(p.client_id), p.client?.name, p.client?.telegram_username, p.client?.telegram_id].some((x) => String(x || '').toLowerCase().includes(q))));
   });
   methodsForCountry = () => {
     const c = String(this.f.country || '').toUpperCase();
@@ -153,6 +157,7 @@ export class Payments implements OnInit {
   async load() {
     const r = await this.act.run(() => this.api.get('/api/payments', { limit: '500' }));
     if (r) this.list.set(r.payments);
+    this.attention.refresh();
   }
 
   async openNew() {
