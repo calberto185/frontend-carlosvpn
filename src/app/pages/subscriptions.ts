@@ -1,30 +1,79 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Api } from '../core/api';
+import { Api, ApiError } from '../core/api';
 import { Auth } from '../core/auth';
 import { Act } from '../shared/act';
+import { LoadingService } from '../shared/loading.service';
 import { I18n, LANGS, TPipe } from '../i18n/i18n';
 
+const LIVE_MS = 15000;          // cada cuánto se piden los datos en vivo de los paneles
+const ONLINE_MS = 3 * 60000;    // conectado si tuvo tráfico en los últimos 3 minutos
+const GB = 1024 ** 3;
+
+// Suscripciones: lo nuestro (cliente, plan, vencimiento) + datos en vivo de los paneles (tráfico, conexión, app).
 @Component({
   selector: 'app-subscriptions',
   imports: [FormsModule, TPipe],
   template: `
-    <div class="flex flex-wrap items-center gap-2 mb-4">
-      <h1 class="text-2xl grow">{{ 'subs.title' | t }}</h1>
+    <div class="flex flex-wrap items-center gap-2 mb-3">
+      <h1 class="text-2xl grow">{{ 'subs.title' | t }} <span class="text-sm opacity-60">({{ shownList().length }}/{{ list().length }})</span></h1>
       @if (auth.can('subscriptions', 'create')) { <button class="btn btn-primary btn-sm" (click)="openNew()">+ {{ 'subs.provision' | t }}</button> }
     </div>
+    <div class="flex flex-wrap items-center gap-2 mb-3">
+      <input class="input input-bordered input-sm w-72" [placeholder]="'subs.searchPh' | t" [ngModel]="q()" (ngModelChange)="q.set($event)" />
+      <select class="select select-bordered select-sm" [ngModel]="fStatus()" (ngModelChange)="fStatus.set($event)">
+        <option value="">{{ 'common.status' | t }}: {{ 'common.all' | t }}</option>
+        @for (k of statusKeys; track k) { <option [value]="k">{{ 'status.' + k | t }}</option> }
+        <option value="online">{{ 'subs.online' | t }}</option>
+      </select>
+      <div class="ms-auto flex items-center gap-2 text-xs">
+        <span class="inline-block w-2 h-2 rounded-full" [class]="paused() ? 'bg-base-300' : (liveError() ? 'bg-error' : 'bg-success animate-pulse')"></span>
+        <span class="opacity-70">{{ (paused() ? 'subs.paused' : 'subs.live') | t }}@if (liveAt()) { · {{ 'subs.updated' | t }} {{ clock(liveAt()) }} }</span>
+        <button class="btn btn-ghost btn-xs" (click)="togglePause()">{{ (paused() ? 'subs.resumeLive' : 'subs.pause') | t }}</button>
+        <button class="btn btn-ghost btn-xs" [attr.aria-label]="'common.refresh' | t" (click)="refreshAll()">↻</button>
+      </div>
+    </div>
+    @for (p of panelErrors(); track p.panel_id) { <div class="alert alert-warning text-sm mb-2 py-2">{{ 'subs.panelDown' | t }}: <b>{{ p.panel_id }}</b> — {{ p.error }}</div> }
+
     <div class="overflow-x-auto bg-base-100 rounded-box shadow">
-      <table class="table">
-        <thead><tr><th>{{ 'subs.label' | t }}</th><th>{{ 'common.status' | t }}</th><th>{{ 'subs.expires' | t }}</th><th>{{ 'subs.plan' | t }}</th><th>{{ 'subs.panels' | t }}</th></tr></thead>
+      <table class="table table-sm">
+        <thead><tr>
+          <th>{{ 'subs.colClient' | t }}</th><th>{{ 'common.status' | t }}</th><th>{{ 'subs.expires' | t }}</th>
+          <th>{{ 'subs.colTraffic' | t }}</th><th>{{ 'subs.colLast' | t }}</th><th>{{ 'subs.colApp' | t }}</th><th>{{ 'subs.plan' | t }}</th><th>{{ 'subs.panels' | t }}</th>
+        </tr></thead>
         <tbody>
-          @for (s of list(); track s.id) {
+          @for (s of shownList(); track s.id) {
+            @let l = live()[s.id];
             <tr class="hover cursor-pointer" (click)="openDetail(s.id)">
-              <td><div class="font-medium">{{ s.label || s.id.slice(0, 8) }}</div><div class="text-xs opacity-60 mono">{{ s.token_prefix }}…</div></td>
-              <td><span class="badge" [class]="badgeCls(s)">{{ 'status.' + shown(s) | t }}</span></td>
-              <td [class.text-error]="s.phase === 'expired' || s.phase === 'grace'">{{ i18n.day(s.expires_at) }}</td>
-              <td>{{ s.plan_id || '—' }}</td><td>{{ s.panels.join(', ') }}</td>
+              <td class="min-w-48">
+                @if (s.client) { <div class="font-medium">{{ s.client.name }}</div><div class="text-xs opacity-60">{{ contact(s.client) }}</div> }
+                @else { <div class="opacity-50 italic">{{ 'subs.noClient' | t }}</div> }
+                <div class="text-xs opacity-60">{{ s.label || s.id.slice(0, 8) }} · <span class="mono">{{ s.token_prefix }}…</span></div>
+              </td>
+              <td class="whitespace-nowrap">
+                <span class="badge badge-sm" [class]="badgeCls(s)">{{ 'status.' + shown(s) | t }}</span>
+                @if (isOnline(l)) { <span class="badge badge-sm badge-success badge-outline ms-1">● {{ 'subs.online' | t }}</span> }
+                @if (panelMismatch(s, l); as ps) { <div class="text-xs text-warning mt-1">{{ 'subs.panelStatus' | t }}: {{ ps }}</div> }
+              </td>
+              <td class="whitespace-nowrap" [class.text-error]="s.phase === 'expired' || s.phase === 'grace'">
+                <div>{{ i18n.day(s.expires_at) }}</div><div class="text-xs opacity-60">{{ rel(s.expires_at) }}</div>
+              </td>
+              <td class="min-w-36">
+                @if (l) {
+                  <div class="text-xs whitespace-nowrap">{{ bytes(l.used_bytes) }} / {{ l.limit_bytes ? bytes(l.limit_bytes) : '∞' }}</div>
+                  @if (l.limit_bytes) { <progress class="progress w-28 h-1.5" [class]="pct(l) >= 90 ? 'progress-error' : (pct(l) >= 70 ? 'progress-warning' : 'progress-primary')" [value]="pct(l)" max="100"></progress> }
+                } @else { <span class="opacity-40">…</span> }
+              </td>
+              <td class="whitespace-nowrap text-xs">
+                @if (l) { <div>{{ l.online_at ? rel(l.online_at) : ('subs.never' | t) }}</div>@if (l.last_node) { <div class="opacity-60">{{ l.last_node }}</div> } } @else { <span class="opacity-40">…</span> }
+              </td>
+              <td class="text-xs max-w-40">
+                @if (l?.user_agent) { <div class="truncate" [title]="l.user_agent">{{ appName(l.user_agent) }}</div><div class="opacity-60">{{ rel(l.sub_opened_at) }}</div> } @else { <span class="opacity-40">—</span> }
+              </td>
+              <td class="text-xs">{{ planName(s.plan) || s.plan_id || '—' }}</td>
+              <td class="text-xs">{{ s.panels.join(', ') }}</td>
             </tr>
-          } @empty { <tr><td colspan="5" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }
+          } @empty { <tr><td colspan="8" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }
         </tbody>
       </table>
     </div>
@@ -45,13 +94,40 @@ import { I18n, LANGS, TPipe } from '../i18n/i18n';
     }
 
     @if (d(); as s) {
-      <div class="modal modal-open" (click)="d.set(null)"><div class="modal-box max-w-3xl" (click)="$event.stopPropagation()">
-        <h3 class="font-bold text-lg">{{ s.label || s.id.slice(0, 8) }}
-          <span class="badge ms-2" [class]="badgeCls(s)">{{ 'status.' + shown(s) | t }}</span></h3>
-        <p class="text-sm opacity-70 mb-3">{{ 'subs.expires' | t }}: {{ i18n.day(s.expires_at) }} · {{ 'subs.plan' | t }}: {{ s.plan_id || '—' }}</p>
+      @let l = live()[s.id];
+      @let row = byId()[s.id];
+      <div class="modal modal-open" (click)="closeDetail()"><div class="modal-box max-w-3xl" (click)="$event.stopPropagation()">
+        <h3 class="font-bold text-lg">{{ row?.client?.name || s.label || s.id.slice(0, 8) }}
+          <span class="badge ms-2" [class]="badgeCls(s)">{{ 'status.' + shown(s) | t }}</span>
+          @if (isOnline(l)) { <span class="badge badge-success badge-outline ms-1">● {{ 'subs.online' | t }}</span> }</h3>
+        <p class="text-sm opacity-70 mb-3">
+          @if (row?.client) { {{ contact(row.client) }} · }
+          {{ s.label || '—' }} · {{ 'subs.expires' | t }}: {{ i18n.day(s.expires_at) }} ({{ rel(s.expires_at) }}) · {{ 'subs.plan' | t }}: {{ planName(row?.plan) || s.plan_id || '—' }}
+        </p>
         <div class="text-xs opacity-60 mb-1">{{ 'subs.link' | t }}</div>
-        <div class="flex gap-2 items-start"><code class="mono text-xs bg-base-200 rounded p-2 grow">{{ s.url }}</code><button class="btn btn-sm" (click)="act.copy(s.url)">{{ 'common.copy' | t }}</button></div>
+        <div class="flex gap-2 items-start"><code class="mono text-xs bg-base-200 rounded p-2 grow break-all">{{ s.url }}</code><button class="btn btn-sm" (click)="act.copy(s.url)">{{ 'common.copy' | t }}</button></div>
         <p class="text-xs opacity-60 mt-1">{{ 'subs.linkWarning' | t }}</p>
+
+        <h4 class="font-semibold mt-4 mb-1">{{ 'subs.inPanel' | t }} <span class="text-xs font-normal opacity-60">· {{ 'subs.live' | t }}</span></h4>
+        <div class="overflow-x-auto"><table class="table table-xs">
+          <thead><tr><th>{{ 'subs.panels' | t }}</th><th>{{ 'subs.panelStatus' | t }}</th><th>{{ 'subs.colTraffic' | t }}</th><th>{{ 'subs.lifetime' | t }}</th><th>{{ 'subs.colLast' | t }}</th><th>{{ 'subs.colApp' | t }}</th><th>{{ 'subs.devicesLimit' | t }}</th></tr></thead>
+          <tbody>
+            @for (a of l?.accounts || []; track a.panel_id) {
+              <tr>
+                <td>{{ a.panel_id }}</td>
+                @if (a.found) {
+                  <td>{{ a.status }}</td>
+                  <td class="whitespace-nowrap">{{ bytes(a.used_bytes) }} / {{ a.limit_bytes ? bytes(a.limit_bytes) : '∞' }}</td>
+                  <td>{{ bytes(a.lifetime_bytes) }}</td>
+                  <td class="whitespace-nowrap">{{ a.online_at ? rel(a.online_at) : ('subs.never' | t) }}@if (a.last_node) { · {{ a.last_node }} }</td>
+                  <td class="max-w-48 truncate" [title]="a.user_agent || ''">{{ a.user_agent || '—' }}@if (a.sub_opened_at) { · {{ rel(a.sub_opened_at) }} }</td>
+                  <td>{{ a.hwid_limit ?? '—' }}</td>
+                } @else { <td colspan="6" class="text-warning">{{ (a.unavailable ? 'subs.panelDown' : 'subs.notInPanel') | t }}</td> }
+              </tr>
+            } @empty { <tr><td colspan="7" class="opacity-60">…</td></tr> }
+          </tbody>
+        </table></div>
+
         @if (auth.can('subscriptions', 'update') && s.status !== 'revoked') {
           <div class="flex flex-wrap gap-2 mt-4 items-center">
             @if (s.status === 'active') { <button class="btn btn-sm btn-warning" (click)="doAction('suspend')">{{ 'subs.suspend' | t }}</button> }
@@ -73,25 +149,105 @@ import { I18n, LANGS, TPipe } from '../i18n/i18n';
               @if (auth.can('subscriptions', 'update')) { <button class="btn btn-xs btn-ghost text-error" (click)="removeHwid(p.panel_id, x.hwid)">{{ 'subs.removeDevice' | t }}</button> }</li>
           } @empty { <li class="opacity-60">{{ 'subs.noDevices' | t }}</li> }</ul>
         }
-        <div class="modal-action"><button class="btn" (click)="d.set(null)">{{ 'common.close' | t }}</button></div>
+
+        @if (auth.can('subscriptions', 'delete')) {
+          <div class="mt-5 border border-error/40 rounded-box p-3">
+            <div class="font-semibold text-error mb-1">{{ 'subs.danger' | t }}</div>
+            @if (!delOpen()) { <button class="btn btn-sm btn-error btn-outline" (click)="delOpen.set(true)">{{ 'subs.delete' | t }}</button> }
+            @else {
+              <p class="text-sm mb-2">{{ 'subs.deleteWarn' | t }}</p>
+              <label class="form-control mb-2"><span class="label-text text-xs">{{ 'subs.deleteType' | t }} <b class="mono">{{ 'subs.deleteWord' | t }}</b></span>
+                <input class="input input-bordered input-sm w-60" [ngModel]="delText()" (ngModelChange)="delText.set($event)" /></label>
+              @if (delFailed().length) {
+                <div class="alert alert-error text-sm mb-2 py-2 block">{{ 'subs.deleteFailed' | t }}
+                  @for (r of delFailed(); track r.panel_id) { <div class="mono text-xs">{{ r.panel_id }}: {{ r.error }}</div> }</div>
+              }
+              <div class="flex flex-wrap gap-2">
+                <button class="btn btn-sm" (click)="cancelDelete()">{{ 'common.cancel' | t }}</button>
+                <button class="btn btn-sm btn-error" [disabled]="!delReady()" (click)="remove(false)">{{ 'subs.deleteConfirm' | t }}</button>
+                @if (delFailed().length) { <button class="btn btn-sm btn-error btn-outline" [disabled]="!delReady()" (click)="remove(true)">{{ 'subs.deleteForce' | t }}</button> }
+              </div>
+            }
+          </div>
+        }
+        <div class="modal-action"><button class="btn" (click)="closeDetail()">{{ 'common.close' | t }}</button></div>
       </div></div>
     }`,
 })
-export class Subscriptions implements OnInit {
-  private api = inject(Api);
+export class Subscriptions implements OnInit, OnDestroy {
+  private api = inject(Api); private ui = inject(LoadingService);
   act = inject(Act); auth = inject(Auth); i18n = inject(I18n);
   langs = LANGS;
+  statusKeys = ['active', 'grace', 'expired', 'suspended', 'revoked'];
   list = signal<any[]>([]); d = signal<any>(null); hwid = signal<any[]>([]); sync = signal<any[]>([]);
+  live = signal<Record<string, any>>({}); livePanels = signal<any[]>([]); liveAt = signal<string>(''); liveError = signal(false); paused = signal(false);
+  q = signal(''); fStatus = signal('');
+  delOpen = signal(false); delText = signal(''); delFailed = signal<any[]>([]);
+  newOpen = signal(false); plans = signal<any[]>([]); clients = signal<any[]>([]);
+  days = 30; nf: any = { plan_id: '', client_id: '', label: '', language: 'es' };
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private now = signal(Date.now());
+
+  byId = computed(() => Object.fromEntries(this.list().map((s) => [s.id, s])));
+  panelErrors = computed(() => this.livePanels().filter((p) => !p.ok));
+  delReady = computed(() => this.delText().trim().toUpperCase() === this.i18n.t('subs.deleteWord').toUpperCase());
+  shownList = computed(() => {
+    const q = this.q().trim().toLowerCase(); const st = this.fStatus(); const live = this.live(); this.now();
+    return this.list().filter((s) => {
+      if (st === 'online' ? !this.isOnline(live[s.id]) : st && this.shown(s) !== st) return false;
+      if (!q) return true;
+      const c = s.client || {};
+      return [s.label, s.id, s.token_prefix, s.plan_id, c.name, c.telegram_username, c.whatsapp, c.email, live[s.id]?.user_agent].some((x) => String(x || '').toLowerCase().includes(q));
+    });
+  });
+
   // En gracia/vencida se muestra aparte aunque el estado guardado siga "active" (el servicio aún funciona durante la gracia).
   shown = (s: any) => (s.status === 'active' && (s.phase === 'grace' || s.phase === 'expired') ? (s.phase === 'grace' ? 'grace' : 'expired') : s.status);
   badgeCls = (s: any) => ({ active: 'badge-success', grace: 'badge-warning', expired: 'badge-error', revoked: 'badge-error' } as Record<string, string>)[this.shown(s)] ?? 'badge-warning';
-  newOpen = signal(false); plans = signal<any[]>([]); clients = signal<any[]>([]);
-  days = 30; nf: any = { plan_id: '', client_id: '', label: '', language: 'es' };
+  isOnline = (l: any) => !!l?.online_at && this.now() - new Date(l.online_at).getTime() < ONLINE_MS;
+  // Estado en Remnawave distinto del nuestro (p. ej. LIMITED por cuota o EXPIRED): vale la pena verlo.
+  panelMismatch = (s: any, l: any) => {
+    const st = [...new Set((l?.accounts || []).filter((a: any) => a.found).map((a: any) => a.status))] as string[];
+    const expected = s.status === 'active' ? 'ACTIVE' : 'DISABLED';
+    return st.filter((x) => x && x !== expected).join(', ');
+  };
+  pct = (l: any) => (l?.limit_bytes ? Math.min(100, Math.round((l.used_bytes / l.limit_bytes) * 100)) : 0);
+  bytes = (n: number) => {
+    const v = Number(n || 0);
+    if (v >= GB) return `${(v / GB).toFixed(v >= 10 * GB ? 0 : 1)} GB`;
+    if (v >= 1024 ** 2) return `${(v / 1024 ** 2).toFixed(0)} MB`;
+    return v ? `${(v / 1024).toFixed(0)} KB` : '0';
+  };
+  rel = (iso: string | null | undefined) => {
+    if (!iso) return '—';
+    const diff = (new Date(iso).getTime() - this.now()) / 1000; const a = Math.abs(diff);
+    const f = new Intl.RelativeTimeFormat(this.i18n.lang(), { numeric: 'auto' });
+    if (a < 60) return f.format(Math.round(diff), 'second');
+    if (a < 3600) return f.format(Math.round(diff / 60), 'minute');
+    if (a < 86400) return f.format(Math.round(diff / 3600), 'hour');
+    return f.format(Math.round(diff / 86400), 'day');
+  };
+  clock = (iso: string) => new Date(iso).toLocaleTimeString(this.i18n.lang());
+  appName = (ua: string) => String(ua || '').split(/[\s(]/)[0] || '—';
+  contact = (c: any) => [c?.telegram_username ? '@' + c.telegram_username : '', c?.whatsapp || '', c?.email || ''].filter(Boolean).join(' · ') || '—';
+  planName = (p: any) => (p ? p.names?.[this.i18n.lang()] || p.names?.es || p.names?.en || p.id : '');
 
-  ngOnInit() { this.load(); }
-  expired = (s: any) => new Date(s.expires_at).getTime() <= Date.now();
-  planName = (p: any) => p.names?.[this.i18n.lang()] || p.names?.es || p.names?.en || p.id;
+  ngOnInit() {
+    this.load(); this.loadLive();
+    // Tiempo real: datos de los paneles cada 15 s mientras la pestaña está visible (el backend los guarda 10 s).
+    this.timer = setInterval(() => { this.now.set(Date.now()); if (!this.paused() && !document.hidden) this.loadLive(); }, LIVE_MS);
+  }
+  ngOnDestroy() { if (this.timer) clearInterval(this.timer); }
+  togglePause() { this.paused.update((v) => !v); if (!this.paused()) this.loadLive(true); }
+  async refreshAll() { await this.load(); await this.loadLive(true); }
   async load() { const r = await this.act.run(() => this.api.get('/api/subscriptions')); if (r) this.list.set(r.subscriptions); }
+  // En segundo plano: sin barra de carga ni avisos; si falla, el punto se pone rojo.
+  async loadLive(fresh = false) {
+    try {
+      const r: any = await this.api.get('/api/subscriptions/live', { fresh: fresh ? '1' : undefined });
+      this.live.set(r.subs || {}); this.livePanels.set(r.panels || []); this.liveAt.set(r.at); this.liveError.set(false); this.now.set(Date.now());
+    } catch { this.liveError.set(true); }
+  }
 
   async openNew() {
     this.nf = { plan_id: '', client_id: '', label: '', language: this.i18n.lang() };
@@ -104,17 +260,19 @@ export class Subscriptions implements OnInit {
   async provision() {
     const b = { ...this.nf, client_id: this.nf.client_id || undefined, label: this.nf.label || undefined };
     const r = await this.act.run(() => this.api.post('/api/subscriptions/provision', b), 'common.saved');
-    if (r) { this.newOpen.set(false); await this.load(); this.d.set(r.subscription); this.sync.set([]); this.hwid.set([]); }
+    if (r) { this.newOpen.set(false); await this.refreshAll(); this.d.set(r.subscription); this.sync.set([]); this.hwid.set([]); }
   }
   async openDetail(id: string) {
-    this.sync.set([]); this.hwid.set([]);
+    this.sync.set([]); this.hwid.set([]); this.cancelDelete();
     const r = await this.act.run(() => this.api.get(`/api/subscriptions/${id}`));
     if (!r) return;
     this.d.set(r.subscription);
     const h = await this.act.run(() => this.api.get(`/api/subscriptions/${id}/hwid`));
     this.hwid.set(h ? h.panels : []);
   }
-  private async refreshOne(s: any) { const keep = this.d()?.url; this.d.set({ ...this.d(), ...s, url: keep }); await this.load(); }
+  closeDetail() { this.d.set(null); this.cancelDelete(); }
+  cancelDelete() { this.delOpen.set(false); this.delText.set(''); this.delFailed.set([]); }
+  private async refreshOne(s: any) { const keep = this.d()?.url; this.d.set({ ...this.d(), ...s, url: keep }); await this.load(); this.loadLive(true); }
   async doAction(what: 'suspend' | 'resume') {
     const r = await this.act.run(() => this.api.post(`/api/subscriptions/${this.d().id}/${what}`), 'common.saved');
     if (r) { this.sync.set(r.panel_sync || []); await this.refreshOne(r.subscription); }
@@ -126,11 +284,23 @@ export class Subscriptions implements OnInit {
   async confirmDo(what: 'reset-traffic' | 'revoke') {
     if (!confirm(this.i18n.t('common.confirm'))) return;
     const r = await this.act.run(() => this.api.post(`/api/subscriptions/${this.d().id}/${what}`), 'common.saved');
-    if (r) this.sync.set(r.panel_sync || []);
+    if (r) { this.sync.set(r.panel_sync || []); this.loadLive(true); }
   }
   async removeHwid(panel: string, hwid: string) {
     if (!confirm(this.i18n.t('common.confirm'))) return;
     const r = await this.act.run(() => this.api.delete(`/api/subscriptions/${this.d().id}/hwid/${encodeURIComponent(panel)}/${encodeURIComponent(hwid)}`), 'common.saved');
     if (r) { const h = await this.act.run(() => this.api.get(`/api/subscriptions/${this.d().id}/hwid`)); if (h) this.hwid.set(h.panels); }
+  }
+  // Eliminar: si algún servidor falla, el backend no borra nada (409) y se ofrece borrar solo nuestra copia.
+  async remove(force: boolean) {
+    const id = this.d().id;
+    const r: any = await this.act.run(async () => {
+      try { return await this.api.delete(`/api/subscriptions/${id}${force ? '?force=1' : ''}`); }
+      catch (e) { if (e instanceof ApiError && e.status === 409) return { conflict: e.body }; throw e; }
+    });
+    if (!r) return;
+    if (r.conflict) { this.delFailed.set((r.conflict.panel_sync || []).filter((x: any) => !x.ok)); return; }
+    this.ui.success(this.i18n.t('subs.deleted'));
+    this.closeDetail(); await this.refreshAll();
   }
 }
