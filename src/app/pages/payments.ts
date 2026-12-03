@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Attention } from '../core/attention';
 import { Api } from '../core/api';
@@ -9,6 +9,7 @@ import { I18n, TPipe } from '../i18n/i18n';
 
 const BADGE: Record<string, string> = { pending: 'badge-ghost', verifying: 'badge-warning', paid: 'badge-success', rejected: 'badge-error', expired: 'badge-neutral' };
 const FBADGE: Record<string, string> = { none: 'badge-warning', processing: 'badge-info', failed: 'badge-error', done: 'badge-success' };
+const REFRESH_MS = 20000;
 const STATES = ['pending', 'verifying', 'paid', 'rejected', 'expired'];
 const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', subscription_id: '', renew_mode: 'new', reference: '', already_paid: false });
 
@@ -22,7 +23,7 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
         <option value="">{{ 'common.all' | t }}</option>@for (s of states; track s) { <option [value]="s">{{ 'st.' + s | t }}</option> }
       </select>
       <input class="input input-bordered input-sm w-44" [placeholder]="'common.search' | t" [ngModel]="q()" (ngModelChange)="q.set($event)" />
-      <button class="btn btn-sm" [class.btn-warning]="state() === 'verifying'" (click)="state.set('verifying')">{{ 'pay.attention' | t }} <span class="badge badge-sm">{{ pending() }}</span></button>
+      <button class="btn btn-sm" [class.btn-warning]="state() === 'verifying'" (click)="state.set(state() === 'verifying' ? '' : 'verifying')">{{ 'pay.attention' | t }} <span class="badge badge-sm">{{ pending() }}</span></button>
       <button class="btn btn-sm" (click)="load()">{{ 'common.refresh' | t }}</button>
       @if (canNew()) { <button class="btn btn-primary btn-sm" (click)="openNew()">+ {{ 'pay.new' | t }}</button> }
     </div>
@@ -122,14 +123,14 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
       </div></div>
     }`,
 })
-export class Payments implements OnInit {
+export class Payments implements OnInit, OnDestroy {
   private api = inject(Api); private act = inject(Act); private ui = inject(LoadingService);
   auth = inject(Auth); i18n = inject(I18n); private attention = inject(Attention);
   states = STATES;
   pending = computed(() => this.list().filter((p) => p.state_effective === 'verifying').length);
   who = (p: any) => (p.client ? [p.client.telegram_username ? '@' + p.client.telegram_username : '', p.client.telegram_id ? 'TG ' + p.client.telegram_id : '', p.client.whatsapp, p.client.email].filter(Boolean).join(' · ') : '');
   list = signal<any[]>([]); clients = signal<any[]>([]); plans = signal<any[]>([]); methods = signal<any[]>([]); countries = signal<any[]>([]); subs = signal<any[]>([]);
-  state = signal('verifying'); q = signal(''); detail = signal<any>(null); modal = signal(false); rejecting = signal(false); reason = signal('');
+  state = signal(''); q = signal(''); detail = signal<any>(null); modal = signal(false); rejecting = signal(false); reason = signal('');
   f: any = blank();
   canEdit = () => this.auth.can('payments', 'update');
   canNew = () => this.auth.can('payments', 'create') && this.auth.can('clients', 'view') && this.auth.can('settings/plans', 'view') && this.auth.can('settings/payment-methods', 'view');
@@ -153,10 +154,23 @@ export class Payments implements OnInit {
   async ngOnInit() {
     if (this.auth.can('clients', 'view')) { const r = await this.api.get('/api/clients').catch(() => null); if (r) this.clients.set(r.clients); }
     await this.load();
+    this.timer = setInterval(() => this.refresh(), REFRESH_MS);
   }
+  ngOnDestroy() { clearInterval(this.timer); }
+  private timer: any;
   async load() {
     const r = await this.act.run(() => this.api.get('/api/payments', { limit: '500' }));
     if (r) this.list.set(r.payments);
+    this.attention.refresh();
+  }
+  /** Actualización silenciosa: no muestra loader ni toca formularios abiertos. */
+  private async refresh() {
+    if (document.hidden || this.modal() || this.rejecting()) return;
+    const r = await this.api.get('/api/payments', { limit: '500' }).catch(() => null);
+    if (!r) return;
+    this.list.set(r.payments);
+    const d = this.detail();
+    if (d) { const fresh = r.payments.find((x: any) => x.id === d.id); if (fresh) this.detail.set(fresh); }
     this.attention.refresh();
   }
 
@@ -176,7 +190,11 @@ export class Payments implements OnInit {
     const b = { ...this.f, country: String(this.f.country).toUpperCase(), renew_mode: this.f.renew_mode, subscription_id: this.f.renew_mode === 'new' ? undefined : this.f.subscription_id, reference: this.f.reference || undefined };
     const r = await this.act.run(() => this.api.post('/api/payments', b), 'common.saved');
     if (!r) return;
-    this.modal.set(false); this.warnIfFailed(r.fulfillment); await this.load();
+    this.modal.set(false); this.warnIfFailed(r.fulfillment);
+    this.state.set(''); this.q.set('');
+    await this.load();
+    const id = r.payment?.id;
+    this.detail.set((id && this.list().find((x) => x.id === id)) || r.payment || null);
   }
 
   private warnIfFailed(f: any) { if (f && f.ok === false) this.ui.warn(`${this.i18n.t('ful.failed')}: ${f.error || ''}`); }
