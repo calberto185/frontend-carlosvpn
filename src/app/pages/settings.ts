@@ -10,8 +10,10 @@ type Form = Record<Field, string>;
 type Texts = Record<string, string>;
 type ThemeMode = 'none' | 'custom' | 'reset';
 type ListMode = 'user' | 'expanded' | 'locked';
-type General = Form & { announce: Texts; happ_theme_mode: ThemeMode; happ_theme: Record<string, unknown> | null; happ_list: ListMode; updatedAt: string | null; updatedBy: string | null };
-type Defaults = Form & { announce: Texts };
+type General = Form & { announce: Texts; apps: Texts; happ_theme_mode: ThemeMode; happ_theme: Record<string, unknown> | null; happ_list: ListMode; updatedAt: string | null; updatedBy: string | null };
+type Defaults = Form & { announce: Texts; apps: Texts };
+// Enlaces de descarga de Happ que van en el mensaje de acceso al cliente (mismo orden que el backend).
+const APP_KEYS = ['ios', 'ios_global', 'android', 'android_apk', 'windows', 'macos'];
 const FIELDS: Field[] = ['sub_title', 'support_url', 'profile_web_url'];
 const EMPTY: Form = { sub_title: '', support_url: '', profile_web_url: '' };
 
@@ -71,6 +73,19 @@ const same = (a: Texts, b: Texts) => { const x = clean(a), y = clean(b); return 
           <span class="label-text-alt opacity-70 mt-1">{{ 'set.profileUrlHint' | t }}</span>
           <span class="label-text-alt opacity-60">{{ 'set.default' | t }} <span class="mono">{{ defaults().profile_web_url || ('common.none' | t) }}</span></span>
         </label>
+
+        <div class="divider my-0"></div>
+        <h2 class="font-semibold">{{ 'set.dlSection' | t }}</h2>
+        <p class="text-xs opacity-70 -mt-2">{{ 'set.dlHint' | t }}</p>
+        <div class="grid gap-2">
+          @for (k of appKeys; track k) {
+            <label class="form-control">
+              <span class="label-text text-sm">{{ ('set.dl.' + k) | t }}</span>
+              <input class="input input-bordered input-sm mono text-xs" [disabled]="!canEdit()" [placeholder]="defaults().apps[k] || ''"
+                     [ngModel]="apps()[k] || ''" (ngModelChange)="setApp(k, $event)" />
+            </label>
+          }
+        </div>
 
         <div class="divider my-0"></div>
         <h2 class="font-semibold">{{ 'set.happSection' | t }}</h2>
@@ -144,7 +159,9 @@ export class Settings implements OnInit {
   auth = inject(Auth);
   langs = LANGS;
   saved = signal<General | null>(null);
-  defaults = signal<Defaults>({ ...EMPTY, announce: {} });
+  defaults = signal<Defaults>({ ...EMPTY, announce: {}, apps: {} });
+  appKeys = APP_KEYS;
+  apps = signal<Texts>({});
   max = signal(60);
   maxAnn = signal(200);
   f = signal<Form>({ ...EMPTY });
@@ -163,7 +180,7 @@ export class Settings implements OnInit {
   annCount = computed(() => [...(this.ann()[this.annLang()] || '')].length);
   dirty = computed(() => {
     const s = this.saved(); const f = this.f();
-    return !!s && (FIELDS.some((k) => f[k].trim() !== (s[k] || '')) || !same(this.ann(), s.announce || {})
+    return !!s && (FIELDS.some((k) => f[k].trim() !== (s[k] || '')) || !same(this.ann(), s.announce || {}) || !same(this.apps(), s.apps || {})
       || this.list() !== (s.happ_list || 'user') || this.themeMode() !== (s.happ_theme_mode || 'none') || this.themeChanged());
   });
   private themeChanged = computed(() => {
@@ -193,6 +210,7 @@ export class Settings implements OnInit {
 
   ngOnInit() { this.load(); }
   set(k: Field, v: string) { this.f.update((x) => ({ ...x, [k]: v ?? '' })); }
+  setApp(k: string, v: string) { this.apps.update((m) => ({ ...m, [k]: v ?? '' })); }
   setAnn(v: string) { const l = this.annLang(); this.ann.update((m) => ({ ...m, [l]: v ?? '' })); }
   async load() {
     const r = await this.act.run(() => this.api.get('/api/settings/general'));
@@ -203,7 +221,7 @@ export class Settings implements OnInit {
   private apply(r: { settings: General; defaults: Defaults; limits?: { sub_title?: number; announce?: number }; happ_provider?: boolean }) {
     this.happProvider.set(r.happ_provider !== false);
     this.saved.set(r.settings);
-    this.defaults.set({ ...EMPTY, ...r.defaults, announce: r.defaults?.announce || {} });
+    this.defaults.set({ ...EMPTY, ...r.defaults, announce: r.defaults?.announce || {}, apps: r.defaults?.apps || {} });
     this.max.set(r.limits?.sub_title || 60);
     this.maxAnn.set(r.limits?.announce || 200);
     this.reset();
@@ -212,6 +230,7 @@ export class Settings implements OnInit {
     const s = this.saved(); if (!s) return;
     this.f.set({ sub_title: s.sub_title || '', support_url: s.support_url || '', profile_web_url: s.profile_web_url || '' });
     this.ann.set({ ...(s.announce || {}) });
+    this.apps.set({ ...(s.apps || {}) });
     this.list.set(s.happ_list || 'user');
     this.themeMode.set(s.happ_theme_mode || 'none');
     this.themeText.set(s.happ_theme ? JSON.stringify(s.happ_theme, null, 2) : '');
@@ -220,6 +239,7 @@ export class Settings implements OnInit {
     const s = this.saved(); const f = this.f(); const body: Partial<Form> & { announce?: Texts } = {};
     for (const k of FIELDS) if (f[k].trim() !== (s?.[k] || '')) body[k] = f[k].trim();
     if (!same(this.ann(), s?.announce || {})) body.announce = clean(this.ann());
+    if (!same(this.apps(), s?.apps || {})) (body as Record<string, unknown>)['apps'] = clean(this.apps());
     const extra: Record<string, unknown> = {};
     if (this.list() !== (s?.happ_list || 'user')) extra['happ_list'] = this.list();
     if (this.themeMode() === 'custom' && this.themeChanged()) extra['happ_theme'] = this.themeObj();
