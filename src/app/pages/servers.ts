@@ -22,7 +22,7 @@ import { I18n, TPipe } from '../i18n/i18n';
               <td>{{ p.provider }}</td><td class="text-xs mono">{{ p.api_url || '—' }}</td>
               <td><span class="badge" [class]="p.has_token ? 'badge-success' : 'badge-ghost'">{{ p.has_token ? ('panels.hasToken' | t) : ('panels.noToken' | t) }}</span>
                 @if (p.api_ok === true) { <span class="badge badge-success badge-outline ms-1">{{ 'panels.ok' | t }}</span> } @else if (p.api_ok === false) { <span class="badge badge-error badge-outline ms-1">{{ 'panels.fail' | t }}</span> }</td>
-              <td class="text-end">@if (canManage()) { <button class="btn btn-sm btn-ghost" (click)="open(p)">{{ 'common.edit' | t }}</button> } @if (auth.can('remnawave', 'view') && p.has_token && p.provider === 'remnawave') { <button class="btn btn-sm" (click)="check(p.id)">{{ 'panels.check' | t }}</button> <button class="btn btn-sm btn-ghost" (click)="nodes(p.id)">{{ 'panels.nodes' | t }}</button> }</td>
+              <td class="text-end">@if (canManage()) { <button class="btn btn-sm btn-ghost" (click)="open(p)">{{ 'common.edit' | t }}</button> } @if (auth.can('remnawave', 'view') && p.has_token && p.provider === 'remnawave') { <button class="btn btn-sm" (click)="check(p.id)">{{ 'panels.check' | t }}</button> <button class="btn btn-sm btn-ghost" (click)="nodes(p.id)">{{ 'panels.nodes' | t }}</button> <button class="btn btn-sm btn-ghost" (click)="openAuto(p.id)">{{ 'auto.btn' | t }}</button> }</td>
             </tr>
           } @empty { <tr><td colspan="5" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }
         </tbody>
@@ -49,6 +49,35 @@ import { I18n, TPipe } from '../i18n/i18n';
               @if (n.isDisabled) { <button class="btn btn-xs btn-success" (click)="nodeAct(n.uuid, 'enable')">{{ 'panels.enable' | t }}</button> } @else { <button class="btn btn-xs btn-warning" (click)="nodeAct(n.uuid, 'disable')">{{ 'panels.disable' | t }}</button> } }</td></tr>
         }</tbody></table></div>
 
+    }
+
+    @if (auto(); as a) {
+      <div class="modal modal-open" (click)="auto.set(null)"><div class="modal-box max-w-2xl" (click)="$event.stopPropagation()">
+        <h3 class="font-bold text-lg">{{ 'auto.title' | t }} — {{ cur() }}</h3>
+        <p class="text-sm opacity-70 mt-1 mb-3">{{ 'auto.intro' | t }}</p>
+        <div class="flex flex-wrap gap-2 mb-3 text-sm">
+          <span class="badge" [class]="a.template.up_to_date ? 'badge-success' : 'badge-warning'">{{ 'auto.template' | t }}: {{ (a.template.up_to_date ? 'auto.ok' : (a.template.exists ? 'auto.outdated' : 'auto.missing')) | t }}</span>
+          <span class="badge" [class]="a.auto.ok ? 'badge-success' : 'badge-warning'">{{ 'auto.host' | t }}: {{ (a.auto.ok ? 'auto.ok' : (a.auto.exists ? 'auto.outdated' : 'auto.missing')) | t }}@if (a.auto.exists && !a.auto.first) { · {{ 'auto.notFirst' | t }} }</span>
+          <span class="badge" [class]="a.pool_count ? 'badge-success' : 'badge-warning'">{{ 'auto.pool' | t }}: {{ a.pool_count }}</span>
+        </div>
+        <div class="overflow-x-auto max-h-80"><table class="table table-sm">
+          <thead><tr><th>{{ 'auto.inPool' | t }}</th><th>Host</th><th></th></tr></thead>
+          <tbody>
+            @for (h of a.hosts; track h.uuid) {
+              <tr [class.opacity-50]="h.disabled">
+                <td><input type="checkbox" class="toggle toggle-sm toggle-success" [checked]="h.pool" [disabled]="!canAuto() || busy()" (change)="setPool(h.uuid, !h.pool)" /></td>
+                <td><div class="font-medium">{{ h.remark }}</div><div class="text-xs opacity-60 mono">{{ h.address }}:{{ h.port }}</div></td>
+                <td class="text-xs">@for (tg of h.tags; track tg) { <span class="badge badge-ghost badge-sm me-1">{{ tg }}</span> }@if (h.disabled) { <span class="badge badge-sm">off</span> }</td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+        @if (!a.pool_count) { <p class="text-xs text-warning mt-2">{{ 'auto.noPool' | t }}</p> }
+        <div class="modal-action">
+          <button class="btn" (click)="auto.set(null)">{{ 'common.close' | t }}</button>
+          @if (canAuto()) { <button class="btn btn-primary" [disabled]="!a.pool_count || busy()" (click)="applyAuto()">{{ 'auto.apply' | t }}</button> }
+        </div>
+      </div></div>
     }
 
     @if (modal()) {
@@ -100,6 +129,8 @@ import { I18n, TPipe } from '../i18n/i18n';
 export class Servers implements OnInit {
   private api = inject(Api); private act = inject(Act);
   auth = inject(Auth); i18n = inject(I18n);
+  auto = signal<any>(null); busy = signal(false);
+  canAuto = () => this.auth.can('remnawave', 'update');
   list = signal<any[]>([]); result = signal<any>(null); nodeList = signal<any[]>([]); cur = signal('');
   providers = signal<{ id: string; available: boolean }[]>([]); modal = signal(false); editing = signal(false); probe = signal<any>(null);
   f: any = this.blank();
@@ -140,6 +171,20 @@ export class Servers implements OnInit {
   async load() { const r = await this.act.run(() => this.api.get('/api/panels')); if (r) { this.list.set(r.panels); this.providers.set(r.providers || []); } }
   async check(id: string) { this.cur.set(id); const r = await this.act.run(() => this.api.get('/api/remna/check', { panel: id })); if (r) { this.result.set(r); this.load(); } }
   async nodes(id: string) { this.cur.set(id); const r = await this.act.run(() => this.api.get('/api/remna/nodes', { panel: id })); if (r) this.nodeList.set(r.nodes); }
+  // ⚡ Auto: hosts del panel con su marca de pool; aplicar crea/actualiza la plantilla y el host Auto.
+  async openAuto(id: string) { this.cur.set(id); const r = await this.act.run(() => this.api.get('/api/remna/auto', { panel: id })); if (r) this.auto.set(r); }
+  async setPool(host: string, on: boolean) {
+    this.busy.set(true);
+    const r = await this.act.run(() => this.api.post(`/api/remna/auto/pool?panel=${encodeURIComponent(this.cur())}`, { host, on }));
+    this.busy.set(false);
+    if (r) this.auto.set(r); else this.openAuto(this.cur());
+  }
+  async applyAuto() {
+    this.busy.set(true);
+    const r = await this.act.run(() => this.api.post(`/api/remna/auto/apply?panel=${encodeURIComponent(this.cur())}`), 'auto.applied');
+    this.busy.set(false);
+    if (r) this.auto.set(r);
+  }
   async nodeAct(uuid: string, a: string) {
     if (!confirm(this.i18n.t('common.confirm'))) return;
     const r = await this.act.run(() => this.api.post(`/api/remna/nodes/${encodeURIComponent(uuid)}/${a}?panel=${encodeURIComponent(this.cur())}`), 'common.saved');

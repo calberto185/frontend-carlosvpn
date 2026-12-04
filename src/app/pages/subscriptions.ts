@@ -104,9 +104,36 @@ const GB = 1024 ** 3;
           @if (row?.client) { {{ contact(row.client) }} · }
           {{ s.label || '—' }} · {{ 'subs.expires' | t }}: {{ i18n.day(s.expires_at) }} ({{ rel(s.expires_at) }}) · {{ 'subs.plan' | t }}: {{ planName(row?.plan) || s.plan_id || '—' }}
         </p>
-        <div class="text-xs opacity-60 mb-1">{{ 'subs.link' | t }}</div>
-        <div class="flex gap-2 items-start"><code class="mono text-xs bg-base-200 rounded p-2 grow break-all">{{ s.url }}</code><button class="btn btn-sm" (click)="act.copy(s.url)">{{ 'common.copy' | t }}</button></div>
-        <p class="text-xs opacity-60 mt-1">{{ 'subs.linkWarning' | t }}</p>
+        <!-- Acceso del cliente: QR para escanear, enlace, mensaje con los pasos y envío por Telegram / correo / WhatsApp -->
+        <div class="grid gap-4 sm:grid-cols-[auto_1fr] items-start border border-base-300 rounded-box p-3">
+          <div class="text-center">
+            @if (acc()?.qr) { <img [src]="acc().qr" alt="QR" class="w-44 h-44 bg-white rounded mx-auto" /> } @else { <div class="skeleton w-44 h-44 mx-auto"></div> }
+            <button class="btn btn-xs btn-ghost mt-1" [disabled]="!acc()?.qr" (click)="downloadQr()">⤓ {{ 'acc.downloadQr' | t }}</button>
+          </div>
+          <div class="min-w-0">
+            <div class="font-semibold">{{ 'acc.title' | t }}</div>
+            <div class="text-xs opacity-60 mb-1">{{ 'subs.link' | t }}@if (acc()?.rotated_at) { · {{ 'acc.rotatedAt' | t }}: {{ i18n.date(acc().rotated_at) }} }</div>
+            <div class="flex gap-2 items-start"><code class="mono text-xs bg-base-200 rounded p-2 grow break-all">{{ s.url }}</code><button class="btn btn-sm" (click)="act.copy(s.url)">{{ 'common.copy' | t }}</button></div>
+            <p class="text-xs opacity-60 mt-1">{{ 'acc.qrHint' | t }} {{ 'subs.linkWarning' | t }}</p>
+            <div class="flex flex-wrap items-center gap-2 mt-3">
+              <select class="select select-bordered select-xs" [attr.aria-label]="'acc.msgLang' | t" [title]="'acc.msgLang' | t" [ngModel]="accLang()" (ngModelChange)="setAccLang($event)">
+                @for (l of langs; track l.code) { <option [value]="l.code">{{ l.label }}</option> }
+              </select>
+              @if (auth.can('subscriptions', 'update') && s.status !== 'revoked') {
+                @for (c of channelList; track c) {
+                  <button class="btn btn-xs" [class.btn-primary]="ch(c).ok" [disabled]="!ch(c).ok || sending()" [title]="reason(c)" (click)="send(c)">{{ sendKey[c] | t }}</button>
+                }
+              }
+              <button class="btn btn-xs btn-ghost" [disabled]="!acc()" (click)="act.copy(acc()?.message?.text || '')">{{ 'acc.copyMsg' | t }}</button>
+            </div>
+            @for (c of channelList; track c) { @if (acc() && !ch(c).ok) { <div class="text-xs opacity-60 mt-1">{{ sendKey[c] | t }}: {{ reason(c) }}</div> } }
+            <details class="mt-2"><summary class="text-xs cursor-pointer opacity-80">{{ 'acc.preview' | t }}</summary>
+              <pre class="text-xs whitespace-pre-wrap break-words bg-base-200 rounded p-2 mt-1 max-h-64 overflow-auto" [attr.dir]="accLang() === 'ar' ? 'rtl' : 'ltr'">{{ acc()?.message?.text }}</pre></details>
+            @if (auth.can('subscriptions', 'update') && s.status !== 'revoked') {
+              <button class="btn btn-xs btn-outline btn-error mt-3" (click)="regenerate()">↻ {{ 'acc.regen' | t }}</button>
+            }
+          </div>
+        </div>
 
         <h4 class="font-semibold mt-4 mb-1">{{ 'subs.inPanel' | t }} <span class="text-xs font-normal opacity-60">· {{ 'subs.live' | t }}</span></h4>
         <div class="overflow-x-auto"><table class="table table-xs">
@@ -133,8 +160,7 @@ const GB = 1024 ** 3;
             @if (s.status === 'active') { <button class="btn btn-sm btn-warning" (click)="doAction('suspend')">{{ 'subs.suspend' | t }}</button> }
             @else { <button class="btn btn-sm btn-success" (click)="doAction('resume')">{{ 'subs.resume' | t }}</button> }
             <div class="join"><input class="input input-bordered input-sm join-item w-20" type="number" min="1" max="3650" [(ngModel)]="days" /><button class="btn btn-sm join-item" (click)="extend()">{{ 'subs.extend' | t }} ({{ 'common.days' | t }})</button></div>
-            @if (auth.can('remnawave', 'update')) { <button class="btn btn-sm" (click)="confirmDo('reset-traffic')">{{ 'subs.resetTraffic' | t }}</button>
-              <button class="btn btn-sm btn-outline btn-error" (click)="confirmDo('revoke')">{{ 'subs.revoke' | t }}</button> }
+            @if (auth.can('remnawave', 'update')) { <button class="btn btn-sm" (click)="confirmDo('reset-traffic')">{{ 'subs.resetTraffic' | t }}</button> }
           </div>
         }
         @if (sync().length) {
@@ -184,6 +210,9 @@ export class Subscriptions implements OnInit, OnDestroy {
   q = signal(''); fStatus = signal('');
   delOpen = signal(false); delText = signal(''); delFailed = signal<any[]>([]);
   newOpen = signal(false); plans = signal<any[]>([]); clients = signal<any[]>([]);
+  acc = signal<any>(null); accLang = signal<string>(''); sending = signal(false);
+  readonly channelList = ['telegram', 'email', 'whatsapp'] as const;
+  readonly sendKey: Record<string, string> = { telegram: 'acc.sendTelegram', email: 'acc.sendEmail', whatsapp: 'acc.sendWhatsapp' };
   days = 30; nf: any = { plan_id: '', client_id: '', label: '', language: 'es' };
   private timer: ReturnType<typeof setInterval> | null = null;
   private now = signal(Date.now());
@@ -263,14 +292,57 @@ export class Subscriptions implements OnInit, OnDestroy {
     if (r) { this.newOpen.set(false); await this.refreshAll(); this.d.set(r.subscription); this.sync.set([]); this.hwid.set([]); }
   }
   async openDetail(id: string) {
-    this.sync.set([]); this.hwid.set([]); this.cancelDelete();
+    this.sync.set([]); this.hwid.set([]); this.cancelDelete(); this.acc.set(null); this.accLang.set('');
     const r = await this.act.run(() => this.api.get(`/api/subscriptions/${id}`));
     if (!r) return;
     this.d.set(r.subscription);
+    this.loadAccess(id);
     const h = await this.act.run(() => this.api.get(`/api/subscriptions/${id}/hwid`));
     this.hwid.set(h ? h.panels : []);
   }
-  closeDetail() { this.d.set(null); this.cancelDelete(); }
+  closeDetail() { this.d.set(null); this.acc.set(null); this.cancelDelete(); }
+
+  // --- Acceso del cliente ---
+  ch = (c: string) => this.acc()?.channels?.[c] || { ok: false };
+  reason = (c: string) => { const x = this.ch(c); return x.ok ? (x.to || '') : x.reason ? this.i18n.t('acc.reason.' + x.reason) : ''; };
+  // QR, enlace y mensaje en el idioma elegido (por defecto, el del cliente). En segundo plano: el detalle ya está abierto.
+  async loadAccess(id: string, lang?: string) {
+    try {
+      const r: any = await this.api.get(`/api/subscriptions/${id}/access`, { lang: lang || undefined });
+      if (this.d()?.id === id) { this.acc.set(r); this.accLang.set(r.lang); }
+    } catch { if (this.d()?.id === id) this.acc.set(null); }
+  }
+  setAccLang(l: string) { this.accLang.set(l); this.loadAccess(this.d().id, l); }
+  downloadQr() {
+    const a = document.createElement('a'); a.href = this.acc().qr;
+    a.download = `qr-${(this.d()?.label || this.d()?.id || 'vpn').replace(/[^\w.-]+/g, '_')}.png`; a.click();
+  }
+  async send(c: 'telegram' | 'email' | 'whatsapp') {
+    const id = this.d().id;
+    // WhatsApp: se abre la pestaña antes de esperar al servidor para que el navegador no la bloquee.
+    const win = c === 'whatsapp' ? window.open('', '_blank') : null;
+    this.sending.set(true);
+    const r = await this.act.run(() => this.api.post(`/api/subscriptions/${id}/send`, { channel: c, lang: this.accLang() || undefined }));
+    this.sending.set(false);
+    if (!r) { win?.close(); return; }
+    if (c === 'whatsapp') {
+      if (win) win.location.href = r.wa_url; else window.open(r.wa_url, '_blank');
+      this.ui.success(this.i18n.t('acc.waOpened'));
+    } else this.ui.success(this.i18n.t('acc.queued'));
+  }
+  // Regenerar: enlace nuevo + credenciales nuevas en los paneles. El viejo deja de dar servidores al instante.
+  async regenerate() {
+    if (!confirm(this.i18n.t('acc.regenAsk'))) return;
+    const id = this.d().id;
+    const r = await this.act.run(() => this.api.post(`/api/subscriptions/${id}/regenerate`));
+    if (!r) return;
+    this.sync.set(r.panel_sync || []);
+    this.d.set({ ...this.d(), ...r.subscription });
+    const failed = (r.panel_sync || []).some((x: any) => !x.ok && !x.skipped);
+    if (failed) this.ui.warn(this.i18n.t('acc.regenPartial')); else this.ui.success(this.i18n.t('acc.regenDone'));
+    await this.loadAccess(id, this.accLang());
+    await this.load(); this.loadLive(true);
+  }
   cancelDelete() { this.delOpen.set(false); this.delText.set(''); this.delFailed.set([]); }
   private async refreshOne(s: any) { const keep = this.d()?.url; this.d.set({ ...this.d(), ...s, url: keep }); await this.load(); this.loadLive(true); }
   async doAction(what: 'suspend' | 'resume') {
@@ -281,7 +353,7 @@ export class Subscriptions implements OnInit, OnDestroy {
     const r = await this.act.run(() => this.api.post(`/api/subscriptions/${this.d().id}/extend`, { days: Number(this.days) }), 'common.saved');
     if (r) { this.sync.set(r.panel_sync || []); await this.refreshOne(r.subscription); }
   }
-  async confirmDo(what: 'reset-traffic' | 'revoke') {
+  async confirmDo(what: 'reset-traffic') {
     if (!confirm(this.i18n.t('common.confirm'))) return;
     const r = await this.act.run(() => this.api.post(`/api/subscriptions/${this.d().id}/${what}`), 'common.saved');
     if (r) { this.sync.set(r.panel_sync || []); this.loadLive(true); }
