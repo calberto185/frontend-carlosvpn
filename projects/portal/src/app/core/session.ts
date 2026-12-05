@@ -8,7 +8,7 @@ import { I18n } from './i18n';
 export class Session {
   private api = inject(Api); private router = inject(Router); private i18n = inject(I18n);
   me = signal<any>(null);
-  info = signal<{ brand: string; support_url: string; bot_url: string }>({ brand: '', support_url: '', bot_url: '' });
+  info = signal<{ brand: string; support_url: string; bot_url: string; signup?: { email: boolean; telegram: boolean } }>({ brand: '', support_url: '', bot_url: '' });
   async loadInfo() { try { this.info.set(await this.api.get('/api/portal/info')); } catch { /* opcional */ } }
   async load(): Promise<boolean> {
     try { const m = await this.api.get('/api/portal/me'); this.me.set(m); this.i18n.adopt(m.client.lang); return true; }
@@ -20,8 +20,19 @@ export class Session {
   }
 }
 
-export const sessionGuard: CanActivateFn = async () => {
+// Tienda pública del mismo dominio (mivpn.carlosvm.me → vpnshop.carlosvm.me; el respaldo igual).
+export const shopUrl = () => { const h = location.hostname.split('.'); return h.length >= 3 ? `${location.protocol}//vpnshop.${h.slice(1).join('.')}` : '/'; };
+// A dónde volver tras entrar o registrarse (solo rutas internas: nunca otra web).
+export const safeNext = (n: string | null | undefined) => (n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') ? n : '/');
+
+export const sessionGuard: CanActivateFn = async (_route, state) => {
   const s = inject(Session); const router = inject(Router);
-  if (s.me() || (await s.load())) return true;
-  return router.parseUrl('/entrar');
+  if (!(s.me() || (await s.load()))) return router.createUrlTree(['/entrar'], { queryParams: state.url && state.url !== '/' ? { next: state.url } : {} });
+  return s.me()?.must_change ? router.parseUrl('/clave') : true; // clave temporal: primero cambiarla
+};
+// /clave: solo con sesión y si de verdad tiene que cambiarla.
+export const mustChangeGuard: CanActivateFn = async () => {
+  const s = inject(Session); const router = inject(Router);
+  if (!(s.me() || (await s.load()))) return router.parseUrl('/entrar');
+  return s.me()?.must_change ? true : router.parseUrl('/');
 };

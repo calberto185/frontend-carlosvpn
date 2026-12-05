@@ -10,10 +10,12 @@ export const portalInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   if (!req.url.startsWith('/api/portal/')) return next(req);
   const r = req.clone({ setHeaders: { 'X-Requested-With': 'carlosvpn-portal' }, withCredentials: true });
-  const open = ['/api/portal/login', '/api/portal/verify', '/api/portal/setup', '/api/portal/info'];
+  const open = ['/api/portal/login', '/api/portal/verify', '/api/portal/setup', '/api/portal/info', '/api/portal/signup', '/api/portal/countries'];
   return next(r).pipe(tap({
     error: (e: HttpErrorResponse) => {
-      if (e.status === 401 && !open.some((p) => req.url.startsWith(p)) && !router.url.startsWith('/entrar') && !router.url.startsWith('/activar')) router.navigateByUrl('/entrar');
+      const pub = ['/entrar', '/activar', '/registro', '/recuperar'].some((p) => router.url.startsWith(p));
+      if (e.status === 401 && !open.some((p) => req.url.startsWith(p)) && !pub) router.navigateByUrl('/entrar');
+      if (e.status === 403 && e.error?.error === 'must_change_password' && !router.url.startsWith('/clave')) router.navigateByUrl('/clave');
     },
   }));
 };
@@ -36,4 +38,9 @@ export class Api {
   post<T = any>(url: string, body: unknown = {}): Promise<T> { return this.run<T>(this.http.post(url, body)); }
   patch<T = any>(url: string, body: unknown = {}): Promise<T> { return this.run<T>(this.http.patch(url, body)); }
   delete<T = any>(url: string): Promise<T> { return this.run<T>(this.http.delete(url)); }
+  // Sube un archivo tal cual (el backend valida su tipo real); otros datos van en la URL.
+  upload<T = any>(url: string, file: Blob, params?: Record<string, string | undefined>): Promise<T> {
+    const p: Record<string, string> = {}; for (const [k, v] of Object.entries(params || {})) if (v) p[k] = v;
+    return this.run<T>(this.http.post(url, file, { params: p, headers: { 'Content-Type': file.type || 'application/octet-stream' } }));
+  }
 }

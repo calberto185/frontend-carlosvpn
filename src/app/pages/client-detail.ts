@@ -5,6 +5,7 @@ import { Api } from '../core/api';
 import { Auth } from '../core/auth';
 import { Act } from '../shared/act';
 import { ClientChat } from '../shared/client-chat';
+import { PortalAccess } from '../shared/portal-access';
 import { Realtime } from '../core/realtime';
 import { Subscription } from 'rxjs';
 import { I18n, TPipe } from '../i18n/i18n';
@@ -16,7 +17,7 @@ const ONLINE_MS = 3 * 60000;
 // Ficha 360° del cliente: perfil, suscripciones con datos en vivo, pagos, chat (Telegram), actividad y notas.
 @Component({
   selector: 'app-client-detail',
-  imports: [FormsModule, RouterLink, TPipe, ClientChat],
+  imports: [FormsModule, RouterLink, TPipe, ClientChat, PortalAccess],
   template: `
     <a routerLink="/clients" class="btn btn-ghost btn-sm mb-2">{{ 'cd.back' | t }}</a>
     @if (d(); as d) {
@@ -64,6 +65,9 @@ const ONLINE_MS = 3 * 60000;
               <div><span class="opacity-60">{{ 'clients.source' | t }}:</span> {{ c.source || '—' }}</div>
               <div><span class="opacity-60">{{ 'cd.since' | t }}:</span> {{ i18n.date(c.createdAt) }}</div>
               <div><span class="opacity-60">{{ 'cd.registered' | t }}:</span> {{ c.registered_at ? i18n.date(c.registered_at) : ('cd.notRegistered' | t) }}</div>
+              <div class="flex flex-wrap items-center gap-2 mt-1"><span class="opacity-60">{{ 'pa.webAccess' | t }}:</span>
+                <span class="badge badge-sm" [class]="!c.portal_status?.enabled ? 'badge-ghost' : c.portal_status.must_change ? 'badge-warning' : 'badge-success'">{{ (!c.portal_status?.enabled ? 'pa.none' : c.portal_status.must_change ? 'pa.pending' : 'pa.active') | t }}</span>
+                <button class="btn btn-xs" (click)="access.set(true)">🔐 {{ 'pa.manage' | t }}</button></div>
             </div></div>
             <div class="card bg-base-100 shadow"><div class="card-body p-4 gap-2">
               <h2 class="font-semibold">{{ 'clients.subs' | t }}</h2>
@@ -134,13 +138,14 @@ const ONLINE_MS = 3 * 60000;
           </div></div>
         }
       }
+      @if (access()) { <app-portal-access [clientId]="c.id" [name]="c.name" (closed)="access.set(false)" (changed)="quiet()" /> }
     } @else { <div class="skeleton h-96 w-full"></div> }`,
 })
 export class ClientDetail implements OnInit, OnDestroy {
   private rt = inject(Realtime); private sub: Subscription | null = null; private soon: ReturnType<typeof setTimeout> | null = null;
   private api = inject(Api); private act = inject(Act); private route = inject(ActivatedRoute); private router = inject(Router);
   auth = inject(Auth); i18n = inject(I18n);
-  d = signal<any>(null); tab = signal<Tab>('summary'); note = signal('');
+  d = signal<any>(null); tab = signal<Tab>('summary'); note = signal(''); access = signal(false);
   tabs: { k: Tab; l: string }[] = [{ k: 'summary', l: 'cd.tabSummary' }, { k: 'chat', l: 'cd.tabChat' }, { k: 'subs', l: 'cd.tabSubs' }, { k: 'pays', l: 'cd.tabPays' }, { k: 'activity', l: 'cd.tabActivity' }, { k: 'notes', l: 'cd.tabNotes' }];
   private id = '';
 
@@ -175,7 +180,7 @@ export class ClientDetail implements OnInit, OnDestroy {
     if (r) this.d.set(r);
   }
   // Recarga sin indicador de carga (para los avisos en tiempo real).
-  private async quiet() { try { this.d.set(await this.api.get(`/api/clients/${this.id}/overview`, { lang: this.i18n.lang() })); } catch { /* se verá al recargar */ } }
+  async quiet() { try { this.d.set(await this.api.get(`/api/clients/${this.id}/overview`, { lang: this.i18n.lang() })); } catch { /* se verá al recargar */ } }
   openSub(id: string) { this.router.navigate(['/subscriptions'], { queryParams: { open: id } }); }
   async addNote() {
     const text = this.note().trim(); if (!text) return;

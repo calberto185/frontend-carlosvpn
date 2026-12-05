@@ -1,0 +1,11 @@
+/* Tienda pública (vpnshop): misma configuración de TypeScript que el panel. */
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../../out-tsc/shop",
+    "types": []
+  },
+  "include": [
+    "src/**/*.ts"
+  ]
+}
