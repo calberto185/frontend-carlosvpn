@@ -19,7 +19,7 @@ import { CountryPicker } from './country-picker';
         <div class="card bg-base-100 shadow-xl"><div class="card-body gap-4">
           <div class="flex flex-wrap items-start gap-2">
             <h1 class="text-3xl font-bold grow">{{ p.name }}</h1>
-            @if (p.main) { <span class="badge badge-primary">{{ 'plan.popular' | t }}</span> }
+            @if (p.badge) { <span class="badge badge-accent">{{ p.badge }}</span> } @else if (p.main) { <span class="badge badge-primary">{{ 'plan.popular' | t }}</span> }
           </div>
           <div>
             <div class="text-4xl font-extrabold">{{ i18n.money(p.price.amount, p.price.currency) }}</div>
@@ -35,7 +35,7 @@ import { CountryPicker } from './country-picker';
               <li>✅ {{ 'feat.apps' | t }}</li><li>✅ {{ 'feat.instant' | t }}</li><li>✅ {{ 'feat.support' | t }}</li>
             </ul>
           </div>
-          @if (shop.catalog()?.methods?.length) {
+          @if (shop.catalog()?.methods?.length && shop.config()?.sections?.methods !== false) {
             <div class="text-sm"><span class="opacity-70">{{ 'plan.payWith' | t: { country: shop.catalog()!.country.name } }}:</span>
               @for (m of shop.catalog()!.methods; track m.id) { <span class="badge badge-outline ms-1">{{ m.name }}</span> }</div>
           }

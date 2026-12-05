@@ -18,6 +18,7 @@ export const routes: Routes = [
       { path: 'countries', canActivate: [permGuard('settings/countries')], loadComponent: () => import('./pages/countries').then((m) => m.Countries) },
       { path: 'servers', canActivate: [permGuard('settings/servers')], loadComponent: () => import('./pages/servers').then((m) => m.Servers) },
       { path: 'settings', canActivate: [permGuard('settings/general')], loadComponent: () => import('./pages/settings').then((m) => m.Settings) },
+      { path: 'shop', canActivate: [permGuard('settings/shop')], loadComponent: () => import('./pages/shop-settings').then((m) => m.ShopSettings) },
       { path: 'notifications', canActivate: [permGuard('notifications')], loadComponent: () => import('./pages/notifications').then((m) => m.Notifications) },
       { path: 'activity', canActivate: [permGuard('activity')], loadComponent: () => import('./pages/activity').then((m) => m.Activity) },
       { path: 'roles', canActivate: [permGuard('roles')], loadComponent: () => import('./pages/roles').then((m) => m.Roles) },
