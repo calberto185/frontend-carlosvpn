@@ -1,0 +1,185 @@
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Api } from '../core/api';
+import { Auth } from '../core/auth';
+import { Act } from '../shared/act';
+import { ClientChat } from '../shared/client-chat';
+import { Realtime } from '../core/realtime';
+import { Subscription } from 'rxjs';
+import { I18n, TPipe } from '../i18n/i18n';
+
+type Tab = 'summary' | 'chat' | 'subs' | 'pays' | 'activity' | 'notes';
+const GB = 1024 ** 3;
+const ONLINE_MS = 3 * 60000;
+
+// Ficha 360° del cliente: perfil, suscripciones con datos en vivo, pagos, chat (Telegram), actividad y notas.
+@Component({
+  selector: 'app-client-detail',
+  imports: [FormsModule, RouterLink, TPipe, ClientChat],
+  template: `
+    <a routerLink="/clients" class="btn btn-ghost btn-sm mb-2">{{ 'cd.back' | t }}</a>
+    @if (d(); as d) {
+      @let c = d.client;
+      <div class="flex flex-wrap items-start gap-3 mb-4">
+        <div class="avatar placeholder"><div class="bg-primary text-primary-content rounded-full w-12"><span class="text-lg">{{ initials(c.name) }}</span></div></div>
+        <div class="grow min-w-0">
+          <h1 class="text-2xl font-semibold">{{ c.name }}</h1>
+          <div class="text-sm opacity-70 flex flex-wrap gap-x-3">
+            @if (c.telegram_username) { <span>@{{ c.telegram_username }}</span> } @if (c.telegram_id) { <span>TG {{ c.telegram_id }}</span> }
+            @if (c.email) { <span>{{ c.email }}</span> } @if (c.whatsapp || c.phone) { <span>{{ c.whatsapp || c.phone }}</span> } @if (c.country) { <span>{{ c.country }}</span> }
+          </div>
+          <div class="flex flex-wrap gap-1 mt-1">
+            <span class="badge" [class]="c.state === 'activo' ? 'badge-success' : c.state === 'bloqueado' ? 'badge-error' : c.state === 'suspendido' ? 'badge-warning' : 'badge-ghost'">{{ 'cstate.' + c.state | t }}</span>
+            <span class="badge badge-outline">{{ 'stage.' + c.pipeline_stage | t }}</span>
+            @for (tg of c.tags || []; track tg) { <span class="badge badge-ghost">{{ tg }}</span> }
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-sm btn-ghost" (click)="load(true)">↻ {{ 'cd.refresh' | t }}</button>
+          @if (auth.can('clients', 'update')) { <a class="btn btn-sm" [routerLink]="['/clients']" [queryParams]="{ edit: c.id }">✏️ {{ 'cd.edit' | t }}</a> }
+        </div>
+      </div>
+
+      <div class="stats stats-vertical sm:stats-horizontal shadow w-full mb-4 bg-base-100">
+        <div class="stat"><div class="stat-title">{{ 'cd.activeSubs' | t }}</div><div class="stat-value text-2xl">{{ activeSubs() }}</div><div class="stat-desc">{{ 'cd.nextExpiry' | t }}: {{ nextExpiry() ? i18n.day(nextExpiry()) : '—' }}</div></div>
+        <div class="stat"><div class="stat-title">{{ 'cd.totalPaid' | t }}</div><div class="stat-value text-2xl">{{ paidText() || '—' }}</div><div class="stat-desc">{{ 'cd.pending' | t }}: {{ d.pending_payments }}</div></div>
+        <div class="stat cursor-pointer" (click)="tab.set('chat')"><div class="stat-title">{{ 'msg.title' | t }}</div><div class="stat-value text-2xl">{{ d.messages.total }}</div>
+          <div class="stat-desc">@if (d.messages.unread) { <span class="text-error">{{ d.messages.unread }} {{ 'msg.unread' | t }}</span> } @if (d.messages.open) { <span class="text-success"> · ● {{ 'msg.open' | t }}</span> }</div></div>
+      </div>
+
+      <div role="tablist" class="tabs tabs-bordered mb-3 overflow-x-auto">
+        @for (x of tabs; track x.k) { <a role="tab" class="tab whitespace-nowrap" [class.tab-active]="tab() === x.k" (click)="tab.set(x.k)">{{ x.l | t }}@if (x.k === 'chat' && d.messages.unread) { <span class="badge badge-error badge-xs ms-1">{{ d.messages.unread }}</span> }</a> }
+      </div>
+
+      @switch (tab()) {
+        @case ('summary') {
+          <div class="grid gap-4 lg:grid-cols-2">
+            <div class="card bg-base-100 shadow"><div class="card-body p-4 text-sm gap-1">
+              <h2 class="font-semibold mb-1">{{ 'cd.contact' | t }}</h2>
+              <div><span class="opacity-60">{{ 'common.email' | t }}:</span> {{ c.email || '—' }}</div>
+              <div><span class="opacity-60">WhatsApp / {{ 'cd.phone' | t }}:</span> {{ c.whatsapp || c.phone || '—' }}</div>
+              <div><span class="opacity-60">Telegram:</span> {{ c.telegram_username ? '@' + c.telegram_username : '' }} {{ c.telegram_id || '—' }}</div>
+              <div><span class="opacity-60">{{ 'common.country' | t }} / {{ 'common.language' | t }}:</span> {{ c.country || '—' }} / {{ c.lang || '—' }}</div>
+              <div><span class="opacity-60">{{ 'clients.source' | t }}:</span> {{ c.source || '—' }}</div>
+              <div><span class="opacity-60">{{ 'cd.since' | t }}:</span> {{ i18n.date(c.createdAt) }}</div>
+              <div><span class="opacity-60">{{ 'cd.registered' | t }}:</span> {{ c.registered_at ? i18n.date(c.registered_at) : ('cd.notRegistered' | t) }}</div>
+            </div></div>
+            <div class="card bg-base-100 shadow"><div class="card-body p-4 gap-2">
+              <h2 class="font-semibold">{{ 'clients.subs' | t }}</h2>
+              @for (s of d.subscriptions; track s.id) {
+                <div class="border border-base-300 rounded-box p-3 text-sm">
+                  <div class="flex items-center gap-2"><span class="font-medium grow">{{ s.label || s.plan_name || s.id.slice(0, 8) }}@if (s.plan_name && s.label) { <span class="opacity-60"> — {{ s.plan_name }}</span> }</span>
+                    <span class="badge badge-sm" [class]="badge(s)">{{ 'status.' + shown(s) | t }}</span></div>
+                  <div class="opacity-70 text-xs">{{ 'subs.expires' | t }}: {{ i18n.day(s.expires_at) }} ({{ s.days_left }} {{ 'common.days' | t }})</div>
+                  @if (s.live?.available) {
+                    <div class="grid grid-cols-2 gap-x-3 text-xs mt-2">
+                      <div>{{ 'cd.traffic' | t }}: {{ bytes(s.live.used_bytes) }} / {{ s.live.limit_bytes ? bytes(s.live.limit_bytes) : '∞' }}</div>
+                      <div>{{ 'cd.devices' | t }}: {{ s.live.devices.length }}{{ s.live.hwid_limit ? ' / ' + s.live.hwid_limit : '' }}</div>
+                      <div>@if (online(s.live)) { <span class="text-success">● {{ 'cd.online' | t }}</span> } @else { {{ 'cd.lastSeen' | t }}: {{ s.live.online_at ? i18n.date(s.live.online_at) : '—' }} }@if (s.live.last_node) { · {{ s.live.last_node }} }</div>
+                      <div class="truncate" [title]="s.live.user_agent || ''">{{ 'cd.app' | t }}: {{ s.live.user_agent || '—' }}</div>
+                    </div>
+                  } @else { <div class="text-xs text-warning mt-1">{{ 'cd.noLive' | t }}</div> }
+                </div>
+              } @empty { <div class="text-sm opacity-60">{{ 'common.empty' | t }}</div> }
+            </div></div>
+          </div>
+        }
+        @case ('chat') {
+          <div class="card bg-base-100 shadow"><div class="card-body p-3 h-[65vh]">
+            @if (auth.can('messages', 'view')) { <app-client-chat [clientId]="c.id" (changed)="load()" /> } @else { <div class="opacity-60">{{ 'common.forbidden' | t }}</div> }
+          </div></div>
+        }
+        @case ('subs') {
+          <div class="overflow-x-auto bg-base-100 rounded-box shadow"><table class="table table-sm">
+            <thead><tr><th>{{ 'subs.label' | t }}</th><th>{{ 'subs.plan' | t }}</th><th>{{ 'common.status' | t }}</th><th>{{ 'subs.expires' | t }}</th><th>{{ 'cd.traffic' | t }}</th><th>{{ 'cd.devices' | t }}</th><th>{{ 'cd.lastSeen' | t }}</th><th>{{ 'cd.app' | t }}</th></tr></thead>
+            <tbody>@for (s of d.subscriptions; track s.id) {
+              <tr class="hover cursor-pointer" (click)="openSub(s.id)">
+                <td>{{ s.label || s.id.slice(0, 8) }}</td><td>{{ s.plan_name || '—' }}</td>
+                <td><span class="badge badge-sm" [class]="badge(s)">{{ 'status.' + shown(s) | t }}</span></td>
+                <td class="whitespace-nowrap">{{ i18n.day(s.expires_at) }}</td>
+                <td class="whitespace-nowrap">{{ s.live?.available ? bytes(s.live.used_bytes) + ' / ' + (s.live.limit_bytes ? bytes(s.live.limit_bytes) : '∞') : '—' }}</td>
+                <td>{{ s.live?.available ? s.live.devices.length + (s.live.hwid_limit ? ' / ' + s.live.hwid_limit : '') : '—' }}</td>
+                <td class="whitespace-nowrap">@if (online(s.live)) { <span class="text-success">● {{ 'cd.online' | t }}</span> } @else { {{ s.live?.online_at ? i18n.date(s.live.online_at) : '—' }} }</td>
+                <td class="max-w-40 truncate">{{ s.live?.user_agent || '—' }}</td>
+              </tr>
+            } @empty { <tr><td colspan="8" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }</tbody>
+          </table></div>
+        }
+        @case ('pays') {
+          <div class="overflow-x-auto bg-base-100 rounded-box shadow"><table class="table table-sm">
+            <thead><tr><th>{{ 'cd.date' | t }}</th><th>{{ 'subs.plan' | t }}</th><th>{{ 'cd.amount' | t }}</th><th>{{ 'cd.method' | t }}</th><th>{{ 'common.status' | t }}</th><th>{{ 'cd.reference' | t }}</th></tr></thead>
+            <tbody>@for (p of d.payments; track p.id) {
+              <tr><td class="whitespace-nowrap">{{ i18n.date(p.createdAt) }}</td><td>{{ p.plan_id }}</td><td class="whitespace-nowrap">{{ p.amount }} {{ p.currency }}</td>
+                <td>{{ p.method_id }}</td><td><span class="badge badge-sm" [class]="payBadge(p.state_effective)">{{ 'st.' + p.state_effective | t }}</span></td><td class="text-xs max-w-48 truncate">{{ p.reference || '—' }}</td></tr>
+            } @empty { <tr><td colspan="6" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }</tbody>
+          </table></div>
+        }
+        @case ('activity') {
+          <div class="bg-base-100 rounded-box shadow"><ul class="divide-y divide-base-300">
+            @for (e of d.activity; track $index) {
+              <li class="p-3 text-sm flex flex-wrap gap-x-3"><span class="opacity-60 whitespace-nowrap">{{ i18n.date(e.at) }}</span><span class="font-medium">{{ actionName(e.action) }}</span><span class="opacity-70">{{ e.actor }}</span>
+                @if (e.meta?.via) { <span class="badge badge-ghost badge-sm">{{ e.meta.via }}</span> }</li>
+            } @empty { <li class="p-6 text-center opacity-60 text-sm">{{ 'cd.noActivity' | t }}</li> }
+          </ul></div>
+        }
+        @case ('notes') {
+          <div class="card bg-base-100 shadow"><div class="card-body p-4">
+            @if (auth.can('clients', 'update')) {
+              <div class="flex gap-2 mb-3"><input class="input input-bordered input-sm grow" maxlength="1000" [placeholder]="'clients.notePlaceholder' | t" [ngModel]="note()" (ngModelChange)="note.set($event)" (keyup.enter)="addNote()" />
+                <button class="btn btn-sm" [disabled]="!note().trim()" (click)="addNote()">{{ 'clients.addNote' | t }}</button></div>
+            }
+            <ul class="space-y-2 text-sm">@for (n of d.notes; track $index) { <li class="bg-base-200 rounded p-2"><span class="opacity-60 text-xs">{{ i18n.date(n.createdAt) }}</span><br />{{ n.text }}</li> }
+              @empty { <li class="opacity-60">{{ 'common.empty' | t }}</li> }</ul>
+          </div></div>
+        }
+      }
+    } @else { <div class="skeleton h-96 w-full"></div> }`,
+})
+export class ClientDetail implements OnInit, OnDestroy {
+  private rt = inject(Realtime); private sub: Subscription | null = null; private soon: ReturnType<typeof setTimeout> | null = null;
+  private api = inject(Api); private act = inject(Act); private route = inject(ActivatedRoute); private router = inject(Router);
+  auth = inject(Auth); i18n = inject(I18n);
+  d = signal<any>(null); tab = signal<Tab>('summary'); note = signal('');
+  tabs: { k: Tab; l: string }[] = [{ k: 'summary', l: 'cd.tabSummary' }, { k: 'chat', l: 'cd.tabChat' }, { k: 'subs', l: 'cd.tabSubs' }, { k: 'pays', l: 'cd.tabPays' }, { k: 'activity', l: 'cd.tabActivity' }, { k: 'notes', l: 'cd.tabNotes' }];
+  private id = '';
+
+  activeSubs = computed(() => (this.d()?.subscriptions || []).filter((s: any) => s.status === 'active' && (s.phase === 'active' || s.phase === 'grace')).length);
+  nextExpiry = computed(() => (this.d()?.subscriptions || []).filter((s: any) => s.status === 'active').map((s: any) => s.expires_at).sort()[0] || '');
+  paidText = computed(() => Object.entries(this.d()?.paid_totals || {}).map(([cur, n]) => `${Math.round(Number(n) * 100) / 100} ${cur}`).join(' · '));
+
+  shown = (s: any) => (s.status === 'suspended' ? 'suspended' : s.phase === 'grace' ? 'grace' : s.phase === 'expired' ? 'expired' : s.status);
+  badge = (s: any) => ({ active: 'badge-success', grace: 'badge-warning', expired: 'badge-error', suspended: 'badge-warning', revoked: 'badge-error' } as Record<string, string>)[this.shown(s)] || 'badge-ghost';
+  payBadge = (st: string) => ({ pending: 'badge-ghost', verifying: 'badge-warning', paid: 'badge-success', rejected: 'badge-error', expired: 'badge-neutral' } as Record<string, string>)[st] || 'badge-ghost';
+  online = (l: any) => !!l?.online_at && Date.now() - new Date(l.online_at).getTime() < ONLINE_MS;
+  bytes = (n: number) => { const v = Number(n || 0); return v >= GB ? `${(v / GB).toFixed(v >= 10 * GB ? 0 : 1)} GB` : `${Math.round(v / 1024 ** 2)} MB`; };
+  initials = (n: string) => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+  // Nombre legible de la acción de la bitácora (si no hay traducción, la clave tal cual).
+  actionName = (a: string) => { const k = 'act.' + a; const v = this.i18n.t(k); return v === k ? a : v; };
+
+  ngOnInit() {
+    this.id = this.route.snapshot.paramMap.get('id') || '';
+    const t = this.route.snapshot.queryParamMap.get('tab') as Tab | null;
+    if (t && this.tabs.some((x) => x.k === t)) this.tab.set(t);
+    this.load();
+    // Mensajes nuevos de este cliente: se actualizan los contadores de la ficha (el chat se actualiza solo).
+    this.sub = this.rt.events.subscribe((e) => {
+      if (e.client_id !== this.id || (e.type !== 'message' && e.type !== 'conversation')) return;
+      if (this.soon) clearTimeout(this.soon);
+      this.soon = setTimeout(() => this.quiet(), 800);
+    });
+  }
+  ngOnDestroy() { this.sub?.unsubscribe(); if (this.soon) clearTimeout(this.soon); }
+  async load(fresh = false) {
+    const r = await this.act.run(() => this.api.get(`/api/clients/${this.id}/overview`, { lang: this.i18n.lang(), fresh: fresh ? '1' : undefined }));
+    if (r) this.d.set(r);
+  }
+  // Recarga sin indicador de carga (para los avisos en tiempo real).
+  private async quiet() { try { this.d.set(await this.api.get(`/api/clients/${this.id}/overview`, { lang: this.i18n.lang() })); } catch { /* se verá al recargar */ } }
+  openSub(id: string) { this.router.navigate(['/subscriptions'], { queryParams: { open: id } }); }
+  async addNote() {
+    const text = this.note().trim(); if (!text) return;
+    const r = await this.act.run(() => this.api.post(`/api/clients/${this.id}/notes`, { text }), 'common.saved');
+    if (r) { this.note.set(''); this.load(); }
+  }
+}

@@ -1,0 +1,1 @@
+{ "/api": { "target": "https://mivpn.carlosvm.me", "secure": true, "changeOrigin": true, "ws": true } }

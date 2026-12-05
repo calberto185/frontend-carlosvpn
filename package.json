@@ -4,9 +4,12 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
+    "build": "ng build frontend && ng build portal",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "build:admin": "ng build frontend",
+    "build:portal": "ng build portal",
+    "start:portal": "ng serve portal --port 4300"
   },
   "prettier": {
     "printWidth": 100,

@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { Api, ApiError } from '../core/api';
 import { Auth } from '../core/auth';
 import { Act } from '../shared/act';
@@ -261,8 +262,11 @@ export class Subscriptions implements OnInit, OnDestroy {
   contact = (c: any) => [c?.telegram_username ? '@' + c.telegram_username : '', c?.whatsapp || '', c?.email || ''].filter(Boolean).join(' · ') || '—';
   planName = (p: any) => (p ? p.names?.[this.i18n.lang()] || p.names?.es || p.names?.en || p.id : '');
 
+  private route = inject(ActivatedRoute);
   ngOnInit() {
     this.load(); this.loadLive();
+    const open = this.route.snapshot.queryParamMap.get('open'); // desde la ficha del cliente
+    if (open) this.openDetail(open);
     // Tiempo real: datos de los paneles cada 15 s mientras la pestaña está visible (el backend los guarda 10 s).
     this.timer = setInterval(() => { this.now.set(Date.now()); if (!this.paused() && !document.hidden) this.loadLive(); }, LIVE_MS);
   }

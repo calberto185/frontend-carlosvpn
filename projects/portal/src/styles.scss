@@ -1,0 +1,12 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body { line-height: 1.55; }
+  h1, h2, h3 { line-height: 1.2; font-weight: 700; }
+  /* Fuentes de respaldo para los 7 idiomas (árabe, hindi, bengalí, chino) */
+  html { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic", "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans SC", sans-serif; }
+}
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }

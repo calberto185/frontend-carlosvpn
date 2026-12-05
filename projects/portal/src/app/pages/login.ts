@@ -1,0 +1,85 @@
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { Api, ApiError } from '../core/api';
+import { Session } from '../core/session';
+import { I18n, LangPicker, TPipe } from '../core/i18n';
+
+// Entrar: 1) correo / @usuario / ID de Telegram + contraseña; 2) en un dispositivo nuevo, el código que llega por Telegram.
+@Component({
+  selector: 'p-login',
+  imports: [FormsModule, TPipe, LangPicker],
+  template: `
+    <div class="min-h-screen flex flex-col items-center justify-center p-4 bg-gradient-to-br from-[#2a2060] via-[#3b2f7a] to-[#5a4bb0]">
+      <div class="w-full max-w-sm">
+        <div class="flex justify-end mb-2"><p-lang class="text-white" /></div>
+        <div class="card bg-base-100 shadow-2xl"><div class="card-body gap-3">
+          <div class="text-center">
+            <div class="text-3xl">🔐</div>
+            <h1 class="text-2xl font-bold">{{ s.info().brand || ('app.title' | t) }}</h1>
+            <p class="text-sm opacity-70">{{ 'login.subtitle' | t }}</p>
+          </div>
+          @if (error()) { <div role="alert" class="alert alert-error text-sm py-2">{{ error() }}</div> }
+
+          @if (step() === 'pw') {
+            <form class="grid gap-3" (ngSubmit)="submit()" autocomplete="on">
+              <label class="form-control"><span class="label-text">{{ 'login.user' | t }}</span>
+                <input class="input input-bordered" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254"
+                       [placeholder]="'login.userPh' | t" [(ngModel)]="login" /></label>
+              <label class="form-control"><span class="label-text">{{ 'login.password' | t }}</span>
+                <div class="join w-full">
+                  <input class="input input-bordered join-item grow" name="password" autocomplete="current-password" required maxlength="200"
+                         [type]="show() ? 'text' : 'password'" [(ngModel)]="password" />
+                  <button type="button" class="btn join-item" [attr.aria-label]="'login.show' | t" (click)="show.set(!show())">{{ show() ? '🙈' : '👁' }}</button>
+                </div></label>
+              <button class="btn btn-primary" [disabled]="busy() || !login.trim() || !password">{{ busy() ? '…' : ('login.enter' | t) }}</button>
+            </form>
+            <div class="text-xs opacity-70 text-center">{{ 'login.noPassword' | t }}</div>
+            @if (s.info().bot_url) { <a class="btn btn-outline btn-sm" [href]="s.info().bot_url" target="_blank" rel="noopener">{{ 'login.openBot' | t }}</a> }
+          } @else {
+            <form class="grid gap-3" (ngSubmit)="verify()">
+              <p class="text-sm">{{ 'login.codeSent' | t }} <b>{{ sentTo() }}</b>. {{ 'login.codeTtl' | t }}</p>
+              <input class="input input-bordered text-center text-2xl tracking-[0.5em] mono" name="code" inputmode="numeric" autocomplete="one-time-code"
+                     maxlength="6" pattern="[0-9]{6}" required [(ngModel)]="code" (ngModelChange)="code = onlyDigits($event)" />
+              <button class="btn btn-primary" [disabled]="busy() || code.length !== 6">{{ busy() ? '…' : ('login.verify' | t) }}</button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="back()">{{ 'login.back' | t }}</button>
+            </form>
+          }
+        </div></div>
+        <p class="text-center text-xs text-white/70 mt-4">{{ 'login.safety' | t }}</p>
+      </div>
+    </div>`,
+})
+export class Login implements OnInit, OnDestroy {
+  private api = inject(Api); private router = inject(Router); private i18n = inject(I18n);
+  s = inject(Session);
+  step = signal<'pw' | 'code'>('pw'); busy = signal(false); error = signal(''); show = signal(false); sentTo = signal('');
+  login = ''; password = ''; code = ''; private challenge = '';
+  onlyDigits = (v: string) => String(v || '').replace(/\D/g, '').slice(0, 6);
+
+  ngOnInit() { this.s.loadInfo(); }
+  ngOnDestroy() { this.password = ''; }
+  private fail(e: unknown) {
+    const x = e as ApiError;
+    const map: Record<string, string> = { invalid_credentials: 'login.invalid', blocked: 'login.blocked', rate_limited: 'common.rateLimited', code_expired: 'login.codeExpired', csrf: 'common.error' };
+    if (x?.code === 'locked') { const t = x.body?.until ? new Date(x.body.until).toLocaleTimeString(this.i18n.lang(), { hour: '2-digit', minute: '2-digit' }) : ''; this.error.set(this.i18n.t('login.locked').replace('{time}', t)); return; }
+    if (x?.code === 'bad_code') { this.error.set(this.i18n.t('login.badCode').replace('{n}', String(x.body?.left ?? 0))); return; }
+    this.error.set(this.i18n.t(map[x?.code] || 'common.error'));
+    if (x?.code === 'code_expired') this.back();
+  }
+  async submit() {
+    this.busy.set(true); this.error.set('');
+    try {
+      const r = await this.api.post('/api/portal/login', { login: this.login.trim(), password: this.password });
+      if (r.ok) return this.done();
+      this.challenge = r.challenge; this.sentTo.set(r.sent_to); this.code = ''; this.step.set('code');
+    } catch (e) { this.fail(e); } finally { this.busy.set(false); }
+  }
+  async verify() {
+    this.busy.set(true); this.error.set('');
+    try { await this.api.post('/api/portal/verify', { challenge: this.challenge, code: this.code }); await this.done(); }
+    catch (e) { this.fail(e); } finally { this.busy.set(false); }
+  }
+  back() { this.step.set('pw'); this.code = ''; this.challenge = ''; }
+  private async done() { this.password = ''; await this.s.load(); this.router.navigateByUrl('/'); }
+}
