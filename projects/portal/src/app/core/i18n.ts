@@ -39,7 +39,7 @@ export class TPipe implements PipeTransform { private i = inject(I18n); transfor
 // Selector de idioma compacto (cabecera y pantallas de entrada).
 @Component({
   selector: 'p-lang',
-  template: `<select class="select select-ghost select-sm bg-transparent" aria-label="Language" [value]="i.lang()" (change)="i.set($any($event.target).value)">
-    @for (l of langs; track l.code) { <option class="text-base-content" [value]="l.code">{{ l.label }}</option> }</select>`,
+  template: `<select class="select select-ghost select-sm bg-transparent" aria-label="Language" (change)="i.set($any($event.target).value)">
+    @for (l of langs; track l.code) { <option class="text-base-content" [value]="l.code" [selected]="l.code === i.lang()">{{ l.label }}</option> }</select>`,
 })
 export class LangPicker { i = inject(I18n); langs = LANGS; }

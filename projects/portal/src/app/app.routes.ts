@@ -1,10 +1,14 @@
 import { Routes } from '@angular/router';
-import { sessionGuard } from './core/session';
+import { mustChangeGuard, sessionGuard } from './core/session';
 
-// Área de clientes: entrar, crear contraseña (enlace del bot) y, con sesión, Mi VPN / Soporte / Pagos / Cuenta.
+// Área de clientes: entrar, registrarse, recuperar la clave, crear contraseña (enlace) y, con sesión, Mi VPN / Soporte / Pagos / Cuenta.
+// Con una clave temporal del admin, antes de nada: /clave (cambio obligatorio).
 export const routes: Routes = [
   { path: 'entrar', loadComponent: () => import('./pages/login').then((m) => m.Login) },
   { path: 'activar', loadComponent: () => import('./pages/activate').then((m) => m.Activate) },
+  { path: 'registro', loadComponent: () => import('./pages/signup').then((m) => m.Signup) },
+  { path: 'recuperar', data: { recover: true }, loadComponent: () => import('./pages/signup').then((m) => m.Signup) },
+  { path: 'clave', canActivate: [mustChangeGuard], loadComponent: () => import('./pages/change-password').then((m) => m.ChangePassword) },
   {
     path: '', canActivate: [sessionGuard], loadComponent: () => import('./pages/shell').then((m) => m.Shell),
     children: [
@@ -12,6 +16,8 @@ export const routes: Routes = [
       { path: 'soporte', loadComponent: () => import('./pages/support').then((m) => m.Support) },
       { path: 'pagos', loadComponent: () => import('./pages/payments').then((m) => m.Payments) },
       { path: 'cuenta', loadComponent: () => import('./pages/account').then((m) => m.Account) },
+      { path: 'comprar', loadComponent: () => import('./pages/buy').then((m) => m.Buy) },
+      { path: 'pedido/:id', loadComponent: () => import('./pages/order').then((m) => m.Order) },
     ],
   },
   { path: '**', redirectTo: '' },

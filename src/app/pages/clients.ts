@@ -5,6 +5,7 @@ import { Api } from '../core/api';
 import { Auth } from '../core/auth';
 import { Act } from '../shared/act';
 import { I18n, LANGS, TPipe } from '../i18n/i18n';
+import { PortalAccess, PortalAccessAuto } from '../shared/portal-access';
 
 const STAGES = ['lead', 'contactado', 'activo', 'riesgo', 'inactivo'];
 const STATES = ['pendiente', 'activo', 'suspendido', 'bloqueado'];
@@ -13,7 +14,7 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
 
 @Component({
   selector: 'app-clients',
-  imports: [FormsModule, TPipe],
+  imports: [FormsModule, TPipe, PortalAccess],
   template: `
     <div class="flex flex-wrap items-center gap-2 mb-4">
       <h1 class="text-2xl grow">{{ 'clients.title' | t }}</h1>
@@ -57,6 +58,12 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
           <label class="form-control"><span class="label-text">{{ 'clients.state' | t }}</span><select class="select select-bordered" [(ngModel)]="form.state" [disabled]="!canEdit()">@for (s of states; track s) { <option [value]="s">{{ 'cstate.' + s | t }}</option> }</select></label>
           <label class="form-control sm:col-span-2"><span class="label-text">{{ 'common.tags' | t }} ({{ 'clients.tagsHint' | t }})</span><input class="input input-bordered" [(ngModel)]="form.tags" [disabled]="!canEdit()" /></label>
         </div>
+        @if (!id() && auth.can('clients', 'update')) {
+          <label class="flex gap-3 items-start mt-4 p-3 rounded-box bg-base-200 cursor-pointer">
+            <input type="checkbox" class="checkbox checkbox-primary checkbox-sm mt-0.5" [(ngModel)]="createAccess" />
+            <span><span class="font-medium">🔐 {{ 'pa.createOnSave' | t }}</span><br /><span class="text-xs opacity-70">{{ 'pa.createHint' | t }}</span></span>
+          </label>
+        }
         @if (id()) {
           <h4 class="font-semibold mt-5 mb-2">{{ 'clients.notes' | t }}</h4>
           <ul class="space-y-1 text-sm max-h-40 overflow-auto">@for (n of notes(); track $index) { <li class="bg-base-200 rounded p-2"><span class="opacity-60 text-xs">{{ i18n.date(n.createdAt) }}</span><br />{{ n.text }}</li> }</ul>
@@ -69,14 +76,16 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
           @if (canEdit()) { <button class="btn btn-primary" (click)="save()" [disabled]="!form.name.trim()">{{ 'common.save' | t }}</button> }
         </div>
       </div></div>
-    }`,
+    }
+    @if (access(); as a) { <app-portal-access [clientId]="a.id" [name]="a.name" [auto]="a.auto" (closed)="access.set(null)" /> }`,
 })
 export class Clients implements OnInit {
   private api = inject(Api); private act = inject(Act);
   auth = inject(Auth); i18n = inject(I18n);
   langs = LANGS; stages = STAGES; states = STATES; sources = SOURCES;
   list = signal<any[]>([]); modal = signal(false); id = signal(''); notes = signal<any[]>([]); subs = signal<any[]>([]);
-  q = ''; stage = ''; state = ''; note = ''; form: any = EMPTY();
+  q = ''; stage = ''; state = ''; note = ''; form: any = EMPTY(); createAccess = true;
+  access = signal<{ id: string; name: string; auto: PortalAccessAuto | null } | null>(null);
   canEdit = () => (this.id() ? this.auth.can('clients', 'update') : this.auth.can('clients', 'create'));
 
   private route = inject(ActivatedRoute); private router = inject(Router);
@@ -92,7 +101,7 @@ export class Clients implements OnInit {
     if (r) this.list.set(r.clients);
   }
   async open(id?: string) {
-    this.form = EMPTY(); this.notes.set([]); this.subs.set([]); this.id.set(id || '');
+    this.form = EMPTY(); this.createAccess = true; this.notes.set([]); this.subs.set([]); this.id.set(id || '');
     if (id) {
       const r = await this.act.run(() => this.api.get(`/api/clients/${id}`));
       if (!r) return;
@@ -110,8 +119,12 @@ export class Clients implements OnInit {
     return { ...f, name: f.name.trim(), telegram_id: String(f.telegram_id).trim() === '' ? null : f.telegram_id, tags: String(f.tags).split(',').map((x: string) => x.trim()).filter(Boolean) };
   }
   async save() {
-    const r = await this.act.run(() => (this.id() ? this.api.patch(`/api/clients/${this.id()}`, this.body()) : this.api.post('/api/clients', this.body())), 'common.saved');
-    if (r) { this.close(); this.load(); }
+    const creating = !this.id();
+    const r: any = await this.act.run(() => (this.id() ? this.api.patch(`/api/clients/${this.id()}`, this.body()) : this.api.post('/api/clients', this.body())), 'common.saved');
+    if (!r) return;
+    this.close(); this.load();
+    // Alta con acceso web: se crea su clave temporal y se le envía al momento por lo que tenga (Telegram, WhatsApp, correo).
+    if (creating && this.createAccess && this.auth.can('clients', 'update')) this.access.set({ id: r.client.id, name: r.client.name, auto: { mode: 'password', channels: ['telegram', 'whatsapp', 'email'] } });
   }
   async addNote() {
     const r = await this.act.run(() => this.api.post(`/api/clients/${this.id()}/notes`, { text: this.note }));

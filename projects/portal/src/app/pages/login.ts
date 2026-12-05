@@ -1,14 +1,14 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api, ApiError } from '../core/api';
-import { Session } from '../core/session';
+import { Session, safeNext } from '../core/session';
 import { I18n, LangPicker, TPipe } from '../core/i18n';
 
-// Entrar: 1) correo / @usuario / ID de Telegram + contraseña; 2) en un dispositivo nuevo, el código que llega por Telegram.
+// Entrar: 1) correo / teléfono / @usuario / ID de Telegram + contraseña; 2) en un dispositivo nuevo, el código (Telegram o correo).
 @Component({
   selector: 'p-login',
-  imports: [FormsModule, TPipe, LangPicker],
+  imports: [FormsModule, TPipe, LangPicker, RouterLink],
   template: `
     <div class="min-h-screen flex flex-col items-center justify-center p-4 bg-gradient-to-br from-[#2a2060] via-[#3b2f7a] to-[#5a4bb0]">
       <div class="w-full max-w-sm">
@@ -34,8 +34,12 @@ import { I18n, LangPicker, TPipe } from '../core/i18n';
                 </div></label>
               <button class="btn btn-primary" [disabled]="busy() || !login.trim() || !password">{{ busy() ? '…' : ('login.enter' | t) }}</button>
             </form>
-            <div class="text-xs opacity-70 text-center">{{ 'login.noPassword' | t }}</div>
-            @if (s.info().bot_url) { <a class="btn btn-outline btn-sm" [href]="s.info().bot_url" target="_blank" rel="noopener">{{ 'login.openBot' | t }}</a> }
+            @if (s.info().signup?.email) { <a class="link link-hover text-sm text-center" routerLink="/recuperar">{{ 'login.forgot' | t }}</a> }
+            @else { <div class="text-xs opacity-70 text-center">{{ 'login.noPassword' | t }}</div> }
+            @if (s.info().signup?.email || s.info().signup?.telegram) {
+              <div class="divider text-xs my-0">{{ 'login.noAccount' | t }}</div>
+              <a class="btn btn-outline btn-sm" routerLink="/registro" [queryParams]="next() !== '/' ? { next: next() } : {}">{{ 'login.signup' | t }}</a>
+            } @else if (s.info().bot_url) { <a class="btn btn-outline btn-sm" [href]="s.info().bot_url" target="_blank" rel="noopener">{{ 'login.openBot' | t }}</a> }
           } @else {
             <form class="grid gap-3" (ngSubmit)="verify()">
               <p class="text-sm">{{ 'login.codeSent' | t }} <b>{{ sentTo() }}</b>. {{ 'login.codeTtl' | t }}</p>
@@ -81,5 +85,7 @@ export class Login implements OnInit, OnDestroy {
     catch (e) { this.fail(e); } finally { this.busy.set(false); }
   }
   back() { this.step.set('pw'); this.code = ''; this.challenge = ''; }
-  private async done() { this.password = ''; await this.s.load(); this.router.navigateByUrl('/'); }
+  next = () => safeNext(this.route.snapshot.queryParamMap.get('next'));
+  private route = inject(ActivatedRoute);
+  private async done() { this.password = ''; await this.s.load(); this.router.navigateByUrl(this.s.me()?.must_change ? '/clave' : this.next()); }
 }

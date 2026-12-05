@@ -3,11 +3,13 @@ import { Api } from './api';
 import { Auth } from './auth';
 import { Realtime } from './realtime';
 import { Subscription } from 'rxjs';
+import { LoadingService } from '../shared/loading.service';
+import { I18n } from '../i18n/i18n';
 
 // Contadores del menú: pagos que esperan revisión y mensajes de clientes sin leer.
 @Injectable({ providedIn: 'root' })
 export class Attention {
-  private api = inject(Api); private auth = inject(Auth); private rt = inject(Realtime);
+  private api = inject(Api); private auth = inject(Auth); private rt = inject(Realtime); private ui = inject(LoadingService); private i18n = inject(I18n);
   private sub: Subscription | null = null; private soon: ReturnType<typeof setTimeout> | null = null;
   n = signal(0); oldest = signal(0); unread = signal(0);
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -23,8 +25,10 @@ export class Attention {
   start() {
     this.stop(); this.refresh();
     this.timer = setInterval(() => { if (!document.hidden) this.refresh(); }, 60000);
-    this.sub = this.rt.events.subscribe((e) => {
-      if (e.type !== 'message' && e.type !== 'conversation') return;
+    this.sub = this.rt.events.subscribe((e: any) => {
+      // Un cliente subió su comprobante: aviso en pantalla (además del contador del menú).
+      if (e.type === 'payment' && e.action === 'reported') this.ui.info(this.i18n.t('pay.newReported'), this.i18n.t('pay.newReportedHint'));
+      if (e.type !== 'message' && e.type !== 'conversation' && e.type !== 'payment') return;
       if (this.soon) clearTimeout(this.soon);
       this.soon = setTimeout(() => this.refresh(), 300); // varios eventos seguidos → una sola consulta
     });

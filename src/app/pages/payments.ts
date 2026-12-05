@@ -1,6 +1,9 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DecimalPipe } from '@angular/common';
 import { Attention } from '../core/attention';
+import { Realtime } from '../core/realtime';
+import { Subscription } from 'rxjs';
 import { Api } from '../core/api';
 import { Auth } from '../core/auth';
 import { Act } from '../shared/act';
@@ -15,7 +18,7 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
 
 @Component({
   selector: 'app-payments',
-  imports: [FormsModule, TPipe],
+  imports: [FormsModule, TPipe, DecimalPipe],
   template: `
     <div class="flex flex-wrap items-center gap-2 mb-4">
       <h1 class="text-2xl grow">{{ 'pay.title' | t }}</h1>
@@ -59,6 +62,7 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
           <dt class="opacity-60">{{ 'pay.method' | t }}</dt><dd>{{ nm(p.method_snapshot?.names) || p.method_id }}</dd>
           @if (p.method_snapshot?.details?.account) { <dt class="opacity-60">{{ 'meth.account' | t }}</dt><dd class="mono break-all">{{ p.method_snapshot.details.account }}</dd> }
           @if (p.reference) { <dt class="opacity-60">{{ 'pay.reference' | t }}</dt><dd class="mono break-all">{{ p.reference }}</dd> }
+          @if (p.evidence_file) { <dt class="opacity-60">{{ 'pay.proof' | t }}</dt><dd><a class="link" [href]="'/api/payments/' + p.id + '/proof'" target="_blank" rel="noopener">📎 {{ 'pay.viewProof' | t }} ({{ p.evidence_file.mime === 'application/pdf' ? 'PDF' : 'img' }}, {{ (p.evidence_file.size / 1024) | number: '1.0-0' }} KB)</a></dd> }
           @if (p.evidence_url) { <dt class="opacity-60">{{ 'pay.evidence' | t }}</dt><dd><a class="link" [href]="p.evidence_url" target="_blank" rel="noopener noreferrer">{{ p.evidence_url }}</a></dd> }
           @if (p.gateway?.url) { <dt class="opacity-60">{{ 'pay.gatewayLink' | t }}</dt><dd><a class="link break-all" [href]="p.gateway.url" target="_blank" rel="noopener noreferrer">{{ p.gateway.provider }}</a></dd> }
           @if (p.renew_mode === 'keep' || p.renew_mode === 'replace') { <dt class="opacity-60">{{ 'pay.mode' | t }}</dt><dd>{{ (p.renew_mode === 'keep' ? 'pay.modeKeep' : 'pay.modeReplace') | t }}@if (p.replaces_subscription_id) { <span class="opacity-60"> · {{ 'pay.replaces' | t }} <span class="mono">{{ p.replaces_subscription_id.slice(0, 8) }}</span></span> }</dd> }
@@ -155,8 +159,11 @@ export class Payments implements OnInit, OnDestroy {
     if (this.auth.can('clients', 'view')) { const r = await this.api.get('/api/clients').catch(() => null); if (r) this.clients.set(r.clients); }
     await this.load();
     this.timer = setInterval(() => this.refresh(), REFRESH_MS);
+    // Pagos nuevos o cambios (cliente subió su comprobante, otro admin confirmó): se actualiza al momento.
+    this.rtSub = this.rt.events.subscribe((e: any) => { if (e.type === 'payment') this.refresh(); });
   }
-  ngOnDestroy() { clearInterval(this.timer); }
+  ngOnDestroy() { clearInterval(this.timer); this.rtSub?.unsubscribe(); }
+  private rt = inject(Realtime); private rtSub: Subscription | null = null;
   private timer: any;
   async load() {
     const r = await this.act.run(() => this.api.get('/api/payments', { limit: '500' }));
