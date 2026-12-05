@@ -2,10 +2,12 @@ import { Component, OnDestroy, OnInit, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Auth } from '../core/auth';
 import { Attention } from '../core/attention';
+import { Realtime } from '../core/realtime';
 import { I18n, LANGS, TPipe } from '../i18n/i18n';
 
 const NAV = [
   { path: '/', key: 'dashboard', label: 'nav.dashboard', exact: true },
+  { path: '/inbox', key: 'messages', label: 'nav.messages' },
   { path: '/clients', key: 'clients', label: 'nav.clients' },
   { path: '/subscriptions', key: 'subscriptions', label: 'nav.subscriptions' },
   { path: '/payments', key: 'payments', label: 'nav.payments' },
@@ -51,7 +53,7 @@ const THEME = 'cvpn_theme';
           <div class="text-xl font-extrabold text-primary px-3 py-3">{{ 'app.name' | t }}</div>
           <ul class="menu gap-1">
             @for (n of items(); track n.path) {
-              <li><a [routerLink]="n.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!n.exact }">{{ n.label | t }}@if (n.path === '/payments' && attention.n() > 0) { <span class="badge badge-warning badge-sm ms-auto" [title]="'pay.attention' | t">{{ attention.n() }}</span> }</a></li>
+              <li><a [routerLink]="n.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!n.exact }">{{ n.label | t }}@if (n.path === '/payments' && attention.n() > 0) { <span class="badge badge-warning badge-sm ms-auto" [title]="'pay.attention' | t">{{ attention.n() }}</span> }@if (n.path === '/inbox' && attention.unread() > 0) { <span class="badge badge-error badge-sm ms-auto" [title]="'msg.unread' | t">{{ attention.unread() }}</span> }</a></li>
             }
           </ul>
         </aside>
@@ -61,8 +63,10 @@ const THEME = 'cvpn_theme';
 export class Shell implements OnInit, OnDestroy {
   auth = inject(Auth);
   attention = inject(Attention);
-  ngOnInit() { this.attention.start(); }
-  ngOnDestroy() { this.attention.stop(); }
+  private rt = inject(Realtime);
+  // Al entrar al panel se abre el canal en tiempo real; al salir (cerrar sesión) se cierra.
+  ngOnInit() { this.rt.start(); this.attention.start(); }
+  ngOnDestroy() { this.attention.stop(); this.rt.stop(); }
   i18n = inject(I18n);
   langs = LANGS;
   // Solo se muestran las secciones que el rol puede ver (el servidor lo vuelve a comprobar en cada llamada).

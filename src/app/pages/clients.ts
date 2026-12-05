@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../core/api';
 import { Auth } from '../core/auth';
@@ -29,7 +30,7 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
         <thead><tr><th>{{ 'common.name' | t }}</th><th>{{ 'clients.stage' | t }}</th><th>{{ 'clients.state' | t }}</th><th>{{ 'common.tags' | t }}</th><th>{{ 'clients.whatsapp' | t }}</th></tr></thead>
         <tbody>
           @for (c of list(); track c.id) {
-            <tr class="hover cursor-pointer" (click)="open(c.id)">
+            <tr class="hover cursor-pointer" (click)="detail(c.id)">
               <td><div class="font-medium">{{ c.name }}</div><div class="text-xs opacity-60">{{ c.email }}</div></td>
               <td><span class="badge badge-outline">{{ 'stage.' + c.pipeline_stage | t }}</span></td>
               <td><span class="badge" [class]="c.state === 'activo' ? 'badge-success' : c.state === 'bloqueado' ? 'badge-error' : c.state === 'suspendido' ? 'badge-warning' : 'badge-ghost'">{{ 'cstate.' + c.state | t }}</span></td>
@@ -78,7 +79,14 @@ export class Clients implements OnInit {
   q = ''; stage = ''; state = ''; note = ''; form: any = EMPTY();
   canEdit = () => (this.id() ? this.auth.can('clients', 'update') : this.auth.can('clients', 'create'));
 
-  ngOnInit() { this.load(); }
+  private route = inject(ActivatedRoute); private router = inject(Router);
+  ngOnInit() {
+    this.load();
+    const edit = this.route.snapshot.queryParamMap.get('edit'); // desde la ficha 360°: «Editar ficha»
+    if (edit) this.open(edit);
+  }
+  // Al hacer clic en un cliente se abre su ficha completa (perfil, suscripciones, pagos, chat, actividad, notas).
+  detail(id: string) { this.router.navigate(['/clients', id]); }
   async load() {
     const r = await this.act.run(() => this.api.get('/api/clients', { q: this.q, stage: this.stage, state: this.state }));
     if (r) this.list.set(r.clients);

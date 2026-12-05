@@ -11,6 +11,7 @@ const SCREENS = [
   { key: 'activity', label: 'nav.activity' }, { key: 'users', label: 'nav.users' }, { key: 'roles', label: 'nav.roles' },
   { key: 'payments', label: 'nav.payments' }, { key: 'settings/payment-methods', label: 'nav.methods' }, { key: 'settings/countries', label: 'nav.countries' },
   { key: 'notifications', label: 'nav.notifications' }, { key: 'settings/general', label: 'nav.settings' },
+  { key: 'messages', label: 'nav.messages' },
 ];
 const ACTIONS = ['view', 'create', 'update', 'delete'];
 

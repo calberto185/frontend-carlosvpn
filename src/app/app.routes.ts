@@ -9,6 +9,8 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', loadComponent: () => import('./pages/dashboard').then((m) => m.Dashboard) },
       { path: 'clients', canActivate: [permGuard('clients')], loadComponent: () => import('./pages/clients').then((m) => m.Clients) },
+      { path: 'clients/:id', canActivate: [permGuard('clients')], loadComponent: () => import('./pages/client-detail').then((m) => m.ClientDetail) },
+      { path: 'inbox', canActivate: [permGuard('messages')], loadComponent: () => import('./pages/inbox').then((m) => m.Inbox) },
       { path: 'subscriptions', canActivate: [permGuard('subscriptions')], loadComponent: () => import('./pages/subscriptions').then((m) => m.Subscriptions) },
       { path: 'payments', canActivate: [permGuard('payments')], loadComponent: () => import('./pages/payments').then((m) => m.Payments) },
       { path: 'plans', canActivate: [permGuard('settings/plans')], loadComponent: () => import('./pages/plans').then((m) => m.Plans) },

@@ -1,0 +1,11 @@
+/* Área de clientes (mivpn): misma configuración de TypeScript que el panel. */
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../../out-tsc/portal",
+    "types": []
+  },
+  "include": [
+    "src/**/*.ts"
+  ]
+}
