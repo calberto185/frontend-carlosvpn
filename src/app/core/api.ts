@@ -39,4 +39,7 @@ export class Api {
   post<T = any>(url: string, body: unknown = {}): Promise<T> { return this.run<T>(this.http.post(url, body)); }
   patch<T = any>(url: string, body: unknown = {}): Promise<T> { return this.run<T>(this.http.patch(url, body)); }
   delete<T = any>(url: string): Promise<T> { return this.run<T>(this.http.delete(url)); }
+  put<T = any>(url: string, body: unknown = {}): Promise<T> { return this.run<T>(this.http.put(url, body)); }
+  // Sube un archivo tal cual (el backend valida su tipo real por el contenido).
+  upload<T = any>(url: string, file: Blob): Promise<T> { return this.run<T>(this.http.post(url, file, { headers: { 'Content-Type': file.type || 'application/octet-stream' } })); }
 }

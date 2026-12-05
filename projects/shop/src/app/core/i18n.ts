@@ -1,5 +1,4 @@
 import { Component, Injectable, Pipe, PipeTransform, inject, signal } from '@angular/core';
-import { STRINGS } from './strings';
 
 export type Lang = 'es' | 'en' | 'ru' | 'zh' | 'ar' | 'hi' | 'bn';
 export const LANGS: { code: Lang; label: string }[] = [
@@ -7,22 +6,29 @@ export const LANGS: { code: Lang; label: string }[] = [
   { code: 'ar', label: 'العربية' }, { code: 'hi', label: 'हिन्दी' }, { code: 'bn', label: 'বাংলা' },
 ];
 const STORE = 'cvpn_shop_lang';
-const isLang = (x: unknown): x is Lang => LANGS.some((l) => l.code === x);
+export const isLang = (x: unknown): x is Lang => LANGS.some((l) => l.code === x);
 
-// Idioma de la tienda: el elegido aquí > el del navegador > inglés.
+// Textos e idioma de la tienda. Los textos llegan del backend (los de fábrica con los cambios hechos en el panel → Tienda).
 @Injectable({ providedIn: 'root' })
 export class I18n {
-  readonly lang = signal<Lang>(this.initial());
-  constructor() { this.apply(); }
-  private initial(): Lang {
+  readonly lang = signal<Lang>('en');
+  readonly strings = signal<Record<string, string>>({});
+  readonly enabled = signal<Lang[]>(LANGS.map((l) => l.code));
+  // Idioma preferido: el elegido aquí antes; si no, el del navegador. El backend decide si está activo.
+  preferred(): string {
     try { const s = localStorage.getItem(STORE); if (isLang(s)) return s; } catch { /* sin almacenamiento */ }
-    for (const l of navigator.languages || [navigator.language || 'en']) { const c = String(l).slice(0, 2).toLowerCase(); if (isLang(c)) return c; }
-    return 'en';
+    for (const l of navigator.languages || [navigator.language || '']) { const c = String(l).slice(0, 2).toLowerCase(); if (isLang(c)) return c; }
+    return '';
   }
-  private apply() { document.documentElement.lang = this.lang(); document.documentElement.dir = this.lang() === 'ar' ? 'rtl' : 'ltr'; }
-  set(l: string) { if (!isLang(l)) return; this.lang.set(l); try { localStorage.setItem(STORE, l); } catch { /* */ } this.apply(); }
+  remember(l: string) { try { localStorage.setItem(STORE, l); } catch { /* */ } }
+  apply(lang: string, strings: Record<string, string>, enabled: string[]) {
+    if (isLang(lang)) this.lang.set(lang);
+    this.strings.set(strings || {});
+    this.enabled.set(enabled.filter(isLang));
+    document.documentElement.lang = this.lang(); document.documentElement.dir = this.lang() === 'ar' ? 'rtl' : 'ltr';
+  }
   t(key: string, vars?: Record<string, string | number>): string {
-    let s = STRINGS[this.lang()]?.[key] ?? STRINGS['en'][key] ?? key;
+    let s = this.strings()[key] ?? '';
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
     return s;
   }
@@ -34,10 +40,3 @@ export class I18n {
 
 @Pipe({ name: 't', pure: false })
 export class TPipe implements PipeTransform { private i = inject(I18n); transform(key: string, vars?: Record<string, string | number>): string { return this.i.t(key, vars); } }
-
-@Component({
-  selector: 's-lang',
-  template: `<select class="select select-ghost select-sm bg-transparent" aria-label="Language" (change)="i.set($any($event.target).value)">
-    @for (l of langs; track l.code) { <option class="text-base-content" [value]="l.code" [selected]="l.code === i.lang()">{{ l.label }}</option> }</select>`,
-})
-export class LangPicker { i = inject(I18n); langs = LANGS; }

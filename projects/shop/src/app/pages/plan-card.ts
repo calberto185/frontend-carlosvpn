@@ -13,7 +13,7 @@ import { I18n, TPipe } from '../core/i18n';
       <div class="card-body gap-3">
         <div class="flex items-start gap-2">
           <h3 class="card-title grow">{{ p.name }}</h3>
-          @if (p.main) { <span class="badge badge-primary">{{ 'plan.popular' | t }}</span> }
+          @if (p.badge) { <span class="badge badge-accent">{{ p.badge }}</span> } @else if (p.main) { <span class="badge badge-primary">{{ 'plan.popular' | t }}</span> }
         </div>
         <div>
           <div class="text-3xl font-extrabold">{{ i18n.money(p.price.amount, p.price.currency) }}</div>

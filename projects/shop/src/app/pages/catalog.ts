@@ -25,20 +25,23 @@ import { PlanCard } from './plan-card';
         @if (c.plans.length) {
           <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">@for (p of c.plans; track p.id) { <s-plan-card [plan]="p" /> }</div>
         } @else { <div class="alert">{{ 'plans.none' | t }}</div> }
-        @if (c.methods.length) {
+        @if (c.methods.length && shop.config()?.sections?.methods !== false) {
           <div class="mt-6 text-sm"><span class="opacity-70">{{ 'plan.payWith' | t: { country: c.country.name } }}:</span>
             @for (m of c.methods; track m.id) { <span class="badge badge-outline ms-1">{{ m.name }}</span> }</div>
         }
       }
 
+      @if (shop.config()?.sections?.features !== false) {
       <div class="grid gap-4 md:grid-cols-4 mt-10">
         @for (f of feats; track f.k) { <div class="card bg-base-100"><div class="card-body p-4 flex-row items-center gap-3"><span class="text-2xl">{{ f.i }}</span><span class="text-sm">{{ f.k | t }}</span></div></div> }
       </div>
-
+      }
+      @if (shop.config()?.sections?.how !== false) {
       <h2 class="text-2xl mt-12 mb-4">{{ 'how.title' | t }}</h2>
       <ul class="steps steps-vertical md:steps-horizontal w-full">
         <li class="step step-primary">{{ 'how.1' | t }}</li><li class="step step-primary">{{ 'how.2' | t }}</li><li class="step step-primary">{{ 'how.3' | t }}</li>
       </ul>
+      }
     </section>`,
 })
 export class Catalog {

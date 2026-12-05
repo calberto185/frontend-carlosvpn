@@ -1,3 +1,4 @@
+import { ActivatedRoute } from '@angular/router';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../core/api';
@@ -89,8 +90,11 @@ export class Plans implements OnInit {
   canSave = () => this.auth.can('settings/plans', this.editing() ? 'update' : 'create');
   name = (p: any) => p.names?.[this.i18n.lang()] || p.names?.es || p.names?.en || p.id;
 
+  private route = inject(ActivatedRoute);
   async ngOnInit() {
     await this.load();
+    const edit = this.route.snapshot.queryParamMap.get('edit'); // desde Tienda → «Textos y precios»
+    if (edit) { const p = this.list().find((x) => x.id === edit); if (p) this.open(p); }
     // Monedas y países reales del catálogo mundial (si el rol puede verlos).
     if (this.auth.can('settings/countries')) {
       const c = await this.api.get('/api/countries').catch(() => null);
