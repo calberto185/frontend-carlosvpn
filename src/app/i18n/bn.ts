@@ -586,4 +586,5 @@ export const bn: Record<Key, string> = {
   "act.telegram_test": "Telegram-এ পরীক্ষা পাঠিয়েছেন",
   "act.email_settings": "ইমেইল সেটিংস বদলেছেন",
   "act.email_test": "পরীক্ষামূলক ইমেইল পাঠিয়েছেন",
+  "nav.channels": "যোগাযোগ",
 };

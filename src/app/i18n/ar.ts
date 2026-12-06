@@ -586,4 +586,5 @@ export const ar: Record<Key, string> = {
   "act.telegram_test": "أرسل تجربة عبر تيليغرام",
   "act.email_settings": "غيّر إعدادات البريد",
   "act.email_test": "أرسل بريدًا تجريبيًا",
+  "nav.channels": "التواصل",
 };

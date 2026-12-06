@@ -586,4 +586,5 @@ export const hi: Record<Key, string> = {
   "act.telegram_test": "Telegram परीक्षण भेजा",
   "act.email_settings": "ईमेल सेटिंग्स बदलीं",
   "act.email_test": "परीक्षण ईमेल भेजा",
+  "nav.channels": "संचार",
 };

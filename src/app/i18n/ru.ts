@@ -586,4 +586,5 @@ export const ru: Record<Key, string> = {
   "act.telegram_test": "Отправил тест в Telegram",
   "act.email_settings": "Изменил настройки почты",
   "act.email_test": "Отправил тестовое письмо",
+  "nav.channels": "Связь",
 };
