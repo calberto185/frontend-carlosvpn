@@ -1047,4 +1047,9 @@ export const ru: Record<Key, string> = {
   "act.finance_recurring_delete": "Удалил регулярный расход",
   "act.finance_settings": "Изменил настройки финансов",
   "act.finance_rate": "Изменил курсы валют",
+  "nav.g.sales": "Клиенты и продажи",
+  "nav.g.money": "Финансы и отчёты",
+  "nav.g.catalog": "Каталог и магазин",
+  "nav.g.infra": "Инфраструктура",
+  "nav.g.system": "Система",
 };

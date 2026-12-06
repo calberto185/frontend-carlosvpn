@@ -1048,5 +1048,10 @@ export const es = {
   "act.finance_recurring_delete": "Borró un gasto fijo",
   "act.finance_settings": "Cambió la configuración de finanzas",
   "act.finance_rate": "Cambió los tipos de cambio",
+  "nav.g.sales": "Clientes y ventas",
+  "nav.g.money": "Finanzas y reportes",
+  "nav.g.catalog": "Catálogo y tienda",
+  "nav.g.infra": "Infraestructura",
+  "nav.g.system": "Sistema",
 } as const;
 export type Key = keyof typeof es;

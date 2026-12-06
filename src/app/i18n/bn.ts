@@ -1047,4 +1047,9 @@ export const bn: Record<Key, string> = {
   "act.finance_recurring_delete": "নিয়মিত খরচ মুছেছেন",
   "act.finance_settings": "অর্থ সেটিংস পরিবর্তন করেছেন",
   "act.finance_rate": "বিনিময় হার পরিবর্তন করেছেন",
+  "nav.g.sales": "ক্লায়েন্ট ও বিক্রি",
+  "nav.g.money": "অর্থ ও রিপোর্ট",
+  "nav.g.catalog": "ক্যাটালগ ও শপ",
+  "nav.g.infra": "অবকাঠামো",
+  "nav.g.system": "সিস্টেম",
 };
