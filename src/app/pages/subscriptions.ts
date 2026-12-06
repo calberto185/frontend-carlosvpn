@@ -329,10 +329,10 @@ export class Subscriptions implements OnInit, OnDestroy {
     const r = await this.act.run(() => this.api.post(`/api/subscriptions/${id}/send`, { channel: c, lang: this.accLang() || undefined }));
     this.sending.set(false);
     if (!r) { win?.close(); return; }
-    if (c === 'whatsapp') {
+    if (c === 'whatsapp' && r.wa_url) {
       if (win) win.location.href = r.wa_url; else window.open(r.wa_url, '_blank');
       this.ui.success(this.i18n.t('acc.waOpened'));
-    } else this.ui.success(this.i18n.t('acc.queued'));
+    } else { win?.close(); this.ui.success(this.i18n.t('acc.queued')); } // con el bot de WhatsApp activo también va por la cola
   }
   // Regenerar: enlace nuevo + credenciales nuevas en los paneles. El viejo deja de dar servidores al instante.
   async regenerate() {

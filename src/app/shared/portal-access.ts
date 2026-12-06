@@ -79,7 +79,7 @@ export interface PortalAccessAuto { mode: Mode; channels: Ch[] }
             @for (d of sends(); track d.channel) {
               <div class="flex items-center gap-2">
                 <span class="w-24">{{ 'pa.ch.' + d.channel | t }}</span>
-                @if (d.channel === 'whatsapp') { <a class="btn btn-success btn-xs" [href]="d.wa_url" target="_blank" rel="noopener">{{ 'pa.openWa' | t }}</a> }
+                @if (d.channel === 'whatsapp' && d.wa_url) { <a class="btn btn-success btn-xs" [href]="d.wa_url" target="_blank" rel="noopener">{{ 'pa.openWa' | t }}</a> }
                 @else { <span class="badge badge-sm" [class]="d.state === 'sent' ? 'badge-success' : d.state === 'failed' || d.state === 'expired' ? 'badge-error' : 'badge-ghost'">{{ 'pa.st.' + d.state | t }}</span>@if (d.error) { <span class="text-xs text-error truncate">{{ d.error }}</span> } }
               </div>
             } @empty { <div class="text-xs opacity-70">{{ 'pa.notSent' | t }}</div> }
