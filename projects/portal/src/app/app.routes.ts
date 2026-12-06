@@ -8,6 +8,7 @@ export const routes: Routes = [
   { path: 'activar', loadComponent: () => import('./pages/activate').then((m) => m.Activate) },
   { path: 'registro', loadComponent: () => import('./pages/signup').then((m) => m.Signup) },
   { path: 'recuperar', data: { recover: true }, loadComponent: () => import('./pages/signup').then((m) => m.Signup) },
+  { path: 'legal/:kind', loadComponent: () => import('./pages/legal').then((m) => m.Legal) }, // pública
   { path: 'clave', canActivate: [mustChangeGuard], loadComponent: () => import('./pages/change-password').then((m) => m.ChangePassword) },
   {
     path: '', canActivate: [sessionGuard], loadComponent: () => import('./pages/shell').then((m) => m.Shell),

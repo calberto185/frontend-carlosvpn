@@ -29,6 +29,9 @@ import { I18n, LANGS, TPipe } from '../core/i18n';
           @if (shop.config()?.support_url; as u) { <a class="link link-hover" [href]="u" target="_blank" rel="noopener">{{ 'footer.support' | t }}</a> }
           @if (shop.config()?.bot_url; as u) { <a class="link link-hover" [href]="u" target="_blank" rel="noopener">{{ 'footer.bot' | t }}</a> }
           @if (shop.config()?.portal_url; as p) { <a class="link link-hover" [href]="p">{{ 'nav.account' | t }}</a> }
+          <a class="link link-hover" routerLink="/legal/terms">{{ 'footer.terms' | t }}</a>
+          <a class="link link-hover" routerLink="/legal/privacy">{{ 'footer.privacy' | t }}</a>
+          <a class="link link-hover" routerLink="/legal/refunds">{{ 'footer.refunds' | t }}</a>
         </div>
       </footer>
     </div>`,

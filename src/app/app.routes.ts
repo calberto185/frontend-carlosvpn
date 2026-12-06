@@ -22,6 +22,8 @@ export const routes: Routes = [
       { path: 'whatsapp', canActivate: [permGuard('settings/whatsapp')], loadComponent: () => import('./pages/whatsapp-settings').then((m) => m.WhatsappSettings) },
       { path: 'telegram', canActivate: [permGuard('settings/telegram')], loadComponent: () => import('./pages/telegram-settings').then((m) => m.TelegramSettings) },
       { path: 'email', canActivate: [permGuard('settings/email')], loadComponent: () => import('./pages/email-settings').then((m) => m.EmailSettings) },
+      { path: 'campaigns', canActivate: [permGuard('campaigns')], loadComponent: () => import('./pages/campaigns').then((m) => m.Campaigns) },
+      { path: 'legal', canActivate: [permGuard('settings/legal')], loadComponent: () => import('./pages/legal-settings').then((m) => m.LegalSettings) },
       { path: 'monitor', canActivate: [permGuard('monitor')], loadComponent: () => import('./pages/monitor').then((m) => m.Monitor) },
       { path: 'calendar', canActivate: [permGuard('calendar')], loadComponent: () => import('./pages/calendar').then((m) => m.Calendar) },
       { path: 'notifications', canActivate: [permGuard('notifications')], loadComponent: () => import('./pages/notifications').then((m) => m.Notifications) },

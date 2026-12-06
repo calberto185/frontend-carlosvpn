@@ -27,6 +27,11 @@ const NAV = [
         </div>
       </header>
       <main class="max-w-3xl mx-auto p-3 md:p-6"><router-outlet /></main>
+      <footer class="max-w-3xl mx-auto px-3 md:px-6 pb-6 text-xs opacity-70 flex flex-wrap gap-3">
+        <a class="link link-hover" routerLink="/legal/terms">{{ 'legal.terms' | t }}</a>
+        <a class="link link-hover" routerLink="/legal/privacy">{{ 'legal.privacy' | t }}</a>
+        <a class="link link-hover" routerLink="/legal/refunds">{{ 'legal.refunds' | t }}</a>
+      </footer>
       <nav class="btm-nav md:hidden z-30 safe-bottom border-t border-base-300 bg-base-100">
         @for (n of nav; track n.path) {
           <a [routerLink]="n.path" routerLinkActive="active text-primary" [routerLinkActiveOptions]="{ exact: !!n.exact }"><span class="text-lg">{{ n.icon }}</span><span class="btm-nav-label text-xs">{{ n.label | t }}</span></a>

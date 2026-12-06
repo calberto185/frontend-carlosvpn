@@ -48,6 +48,7 @@ import { I18n, LANGS, LangPicker, TPipe } from '../core/i18n';
                 <p class="text-xs opacity-70">{{ 'act.rules' | t }}</p>
                 <!-- Trampa para robots: invisible para personas -->
                 <input class="hidden" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" [(ngModel)]="f.website" />
+                @if (!recover) { <p class="text-xs opacity-80">{{ 'legal.accept' | t }} <a class="link" routerLink="/legal/terms" target="_blank">{{ 'legal.terms' | t }}</a> · <a class="link" routerLink="/legal/privacy" target="_blank">{{ 'legal.privacy' | t }}</a></p> }
                 <button class="btn btn-primary" [disabled]="busy()">{{ busy() ? '…' : ((recover ? 'su.sendCode' : 'su.create') | t) }}</button>
               </form>
             } @else if (s.info().bot_url) {

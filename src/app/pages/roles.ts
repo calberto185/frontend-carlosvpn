@@ -11,7 +11,7 @@ const SCREENS = [
   { key: 'activity', label: 'nav.activity' }, { key: 'users', label: 'nav.users' }, { key: 'roles', label: 'nav.roles' },
   { key: 'payments', label: 'nav.payments' }, { key: 'settings/payment-methods', label: 'nav.methods' }, { key: 'settings/countries', label: 'nav.countries' },
   { key: 'notifications', label: 'nav.notifications' }, { key: 'settings/general', label: 'nav.settings' },
-  { key: 'messages', label: 'nav.messages' }, { key: 'settings/shop', label: 'nav.shop' }, { key: 'settings/whatsapp', label: 'nav.whatsapp' }, { key: 'settings/telegram', label: 'nav.telegram' }, { key: 'settings/email', label: 'nav.email' }, { key: 'monitor', label: 'nav.monitor' }, { key: 'calendar', label: 'nav.calendar' },
+  { key: 'messages', label: 'nav.messages' }, { key: 'settings/shop', label: 'nav.shop' }, { key: 'settings/whatsapp', label: 'nav.whatsapp' }, { key: 'settings/telegram', label: 'nav.telegram' }, { key: 'settings/email', label: 'nav.email' }, { key: 'monitor', label: 'nav.monitor' }, { key: 'calendar', label: 'nav.calendar' }, { key: 'settings/legal', label: 'nav.legal' }, { key: 'campaigns', label: 'nav.campaigns' },
 ];
 const ACTIONS = ['view', 'create', 'update', 'delete'];
 

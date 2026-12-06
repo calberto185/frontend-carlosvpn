@@ -21,7 +21,9 @@ const NAV: (NavItem | NavGroup)[] = [
   { path: '/servers', key: 'settings/servers', label: 'nav.panels' },
   { path: '/monitor', key: 'monitor', label: 'nav.monitor' },
   { path: '/notifications', key: 'notifications', label: 'nav.notifications' },
+  { path: '/campaigns', key: 'campaigns', label: 'nav.campaigns' },
   { path: '/shop', key: 'settings/shop', label: 'nav.shop' },
+  { path: '/legal', key: 'settings/legal', label: 'nav.legal' },
   // Medios de comunicación con clientes y admins: agrupados en un submenú.
   { group: 'nav.channels', icon: '💬', children: [
     { path: '/telegram', key: 'settings/telegram', label: 'nav.telegram' },
