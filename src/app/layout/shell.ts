@@ -12,6 +12,8 @@ const NAV: (NavItem | NavGroup)[] = [
   { path: '/', key: 'dashboard', label: 'nav.dashboard', exact: true },
   { path: '/inbox', key: 'messages', label: 'nav.messages' },
   { path: '/calendar', key: 'calendar', label: 'nav.calendar' },
+  { path: '/reports', key: 'reports', label: 'nav.reports' },
+  { path: '/finance', key: 'finance', label: 'nav.finance' },
   { path: '/clients', key: 'clients', label: 'nav.clients' },
   { path: '/subscriptions', key: 'subscriptions', label: 'nav.subscriptions' },
   { path: '/payments', key: 'payments', label: 'nav.payments' },
@@ -32,6 +34,7 @@ const NAV: (NavItem | NavGroup)[] = [
   ] },
   { path: '/settings', key: 'settings/general', label: 'nav.settings' },
   { path: '/activity', key: 'activity', label: 'nav.activity' },
+  { path: '/api', key: 'apidocs', label: 'nav.api' },
   { path: '/roles', key: 'roles', label: 'nav.roles' },
   { path: '/users', key: 'users', label: 'nav.users' },
 ];
