@@ -112,7 +112,9 @@ export class Signup implements OnInit {
   async verify() {
     this.busy.set(true); this.error.set('');
     try {
-      await this.api.post('/api/portal/signup/verify', { signup: this.id, code: this.code });
+      let ref = ''; try { ref = localStorage.getItem('cvpn_ref') || ''; } catch { /* */ }
+      await this.api.post('/api/portal/signup/verify', { signup: this.id, code: this.code, ref: ref || undefined });
+      try { localStorage.removeItem('cvpn_ref'); } catch { /* */ }
       this.f.password = this.f.password2 = '';
       if (!this.recover) this.i18n.set(this.f.lang);
       await this.s.load(); this.router.navigateByUrl(safeNext(this.route.snapshot.queryParamMap.get('next')));

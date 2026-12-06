@@ -55,6 +55,13 @@ const POLL_LIVE_MS = 30000, POLL_OFFLINE_MS = 4000;
           <div class="flex gap-2 items-end pt-2 border-t border-base-300">
             <textarea class="textarea textarea-bordered grow min-h-10 max-h-40 text-sm" rows="2" maxlength="1000" [placeholder]="'msg.placeholder' | t"
                       [ngModel]="text()" (ngModelChange)="text.set($event)" (keydown.enter)="onEnter($event)"></textarea>
+            <div class="dropdown dropdown-top dropdown-end">
+              <button type="button" tabindex="0" class="btn btn-ghost" [title]="'msg.quick' | t" (click)="loadQuick()">⚡</button>
+              <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box shadow z-10 w-72 max-h-72 overflow-y-auto">
+                @for (q of quick(); track q.id) { <li><a (click)="useQuick(q)"><span class="font-mono text-xs opacity-60">/{{ q.shortcut }}</span> {{ q.title }}</a></li> }
+                @empty { <li class="p-2 text-xs opacity-60">{{ 'msg.quickNone' | t }}</li> }
+              </ul>
+            </div>
             <button class="btn btn-primary" [disabled]="!text().trim() || sending()" (click)="send()">{{ 'msg.send' | t }}</button>
           </div>
         }
@@ -85,6 +92,13 @@ export class ClientChat implements OnInit, OnChanges, OnDestroy {
   changed = output<void>(); // para que la bandeja se actualice al enviar/cerrar/borrar
   @ViewChild('scroller') scroller?: ElementRef<HTMLDivElement>;
   data = signal<any>(null); text = signal(''); sending = signal(false);
+  quick = signal<any[]>([]);
+  async loadQuick() { if (this.quick().length) return; try { const r: any = await this.api.get('/api/quick-replies'); this.quick.set(r.replies || []); } catch { /* sin permiso */ } }
+  async useQuick(q: any) {
+    try { const r: any = await this.api.get(`/api/quick-replies/${encodeURIComponent(q.shortcut)}/render`, { client_id: this.clientId() }); const cur = this.text().trim(); this.text.set(cur ? `${cur}\n${r.text}` : r.text); }
+    catch { /* */ }
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastCount = -1;
   private convs = computed(() => new Map<string, any>((this.data()?.conversations || []).map((c: any) => [c.id, c])));

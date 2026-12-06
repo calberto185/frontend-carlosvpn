@@ -42,6 +42,13 @@ import { I18n, TPipe } from '../core/i18n';
             </label>
           } @empty { <div class="alert alert-warning text-sm">{{ 'buy.noMethods' | t }}</div> }
         </div>
+        <div><div class="font-semibold mb-2">🎟️ {{ 'buy.coupon' | t }}</div>
+          <div class="join w-full max-w-sm"><input class="input input-bordered input-sm join-item grow uppercase" maxlength="24" [(ngModel)]="couponCode" [placeholder]="'buy.couponPh' | t" (keyup.enter)="checkCoupon()" />
+            <button type="button" class="btn btn-sm join-item" [disabled]="!couponCode.trim()" (click)="checkCoupon()">{{ 'buy.apply' | t }}</button></div>
+          @if (coupon(); as c) { <div class="text-sm text-success mt-1">✅ {{ c.code }}: −{{ c.kind === 'percent' ? c.value + '%' : money(c.value, c.currency) }}</div> }
+          @if (couponErr()) { <div class="text-sm text-error mt-1">{{ couponErr() }}</div> }
+          <p class="text-xs opacity-60 mt-1">{{ 'buy.couponAuto' | t }}</p>
+        </div>
         <button class="btn btn-primary" [disabled]="busy() || !method" (click)="confirm()">{{ busy() ? '…' : ('buy.confirm' | t) }}</button>
       </div></div>
     } @else {
@@ -55,6 +62,12 @@ export class Buy implements OnInit {
   loading = signal(true); busy = signal(false); error = signal('');
   cat = signal<any>(null); subs = signal<any[]>([]);
   private planId = ''; method = ''; forSub = '';
+  couponCode = ''; coupon = signal<any>(null); couponErr = signal('');
+  async checkCoupon() {
+    this.couponErr.set(''); this.coupon.set(null);
+    try { this.coupon.set(await this.api.post('/api/portal/coupon/check', { code: this.couponCode.trim(), plan_id: this.planId, renew_mode: this.forSub ? 'keep' : 'new' })); }
+    catch (e) { this.couponErr.set((e as ApiError).body?.message || this.i18n.t('common.error')); }
+  }
   plan = computed(() => this.cat()?.plans?.find((p: any) => p.id === this.planId) || null);
   money = (n: number, c: string) => { try { return new Intl.NumberFormat(this.i18n.lang(), { style: 'currency', currency: c }).format(n); } catch { return `${n} ${c}`; } };
 
@@ -68,13 +81,15 @@ export class Buy implements OnInit {
       this.subs.set((st.subscriptions || []).filter((x: any) => x.status !== 'revoked'));
       const ms = cat.methods || [];
       if (ms.length === 1) this.method = ms[0].id;
+      // Llegó con un código de referido y aún no compró: se asocia (el descuento sale solo en la orden).
+      try { const ref = localStorage.getItem('cvpn_ref'); if (ref) { await this.api.post('/api/portal/referral/attach', { code: ref }).catch(() => null); localStorage.removeItem('cvpn_ref'); } } catch { /* */ }
     } catch { this.cat.set(null); }
     finally { this.loading.set(false); }
   }
   async confirm() {
     this.busy.set(true); this.error.set('');
     try {
-      const r = await this.api.post('/api/portal/orders', { plan_id: this.planId, country: this.cat().country.code, method_id: this.method, renew_mode: this.forSub ? 'keep' : 'new', subscription_id: this.forSub || undefined });
+      const r = await this.api.post('/api/portal/orders', { plan_id: this.planId, country: this.cat().country.code, method_id: this.method, renew_mode: this.forSub ? 'keep' : 'new', subscription_id: this.forSub || undefined, coupon: this.coupon()?.code || (this.couponCode.trim() || undefined) });
       this.router.navigate(['/pedido', r.order.id]);
     } catch (e) {
       const x = e as ApiError;

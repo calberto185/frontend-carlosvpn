@@ -92,6 +92,7 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
             <button class="btn btn-success" (click)="confirmPay(p)">{{ 'pay.confirm' | t }}</button>
           }
           @if (canEdit() && p.state === 'paid' && p.fulfillment !== 'done' && p.fulfillment !== 'processing') { <button class="btn btn-primary" (click)="retry(p)">{{ 'pay.retry' | t }}</button> }
+          @if (canEdit() && p.gateway && (p.state === 'pending' || p.state === 'verifying')) { <button class="btn" (click)="gwCheck(p)">🔄 {{ 'pay.gwCheck' | t }}</button> }
         </div>
       </div></div>
     }
@@ -215,4 +216,5 @@ export class Payments implements OnInit, OnDestroy {
   confirmPay(p: any) { if (!confirm(this.i18n.t('pay.confirmAsk'))) return; return this.apply(() => this.api.post(`/api/payments/${p.id}/confirm`)); }
   reject(p: any) { return this.apply(() => this.api.post(`/api/payments/${p.id}/reject`, { reason: this.reason() })); }
   retry(p: any) { return this.apply(() => this.api.post(`/api/payments/${p.id}/retry`)); }
+  gwCheck(p: any) { return this.apply(() => this.api.post(`/api/payments/${p.id}/gateway-check`, {})); }
 }

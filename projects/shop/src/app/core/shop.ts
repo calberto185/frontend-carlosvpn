@@ -13,7 +13,7 @@ export interface Catalog { country: Country; plans: Plan[]; methods: { id: strin
 export interface Config {
   lang: string; languages: { enabled: string[]; default: string }; brand: string; theme: Theme; font: string; font_stack: string; font_url: string | null;
   logo_url: string | null; favicon_url: string | null; sections: { features: boolean; how: boolean; methods: boolean }; strings: Record<string, string>;
-  meta: { title: string; description: string }; support_url: string; bot_url: string; portal_url: string; country_hint: string | null;
+  meta: { title: string; description: string }; support_url: string; bot_url: string; wa_url?: string | null; portal_url: string; country_hint: string | null;
 }
 export interface CartItem { plan_id: string; country: string; name: string; price: Price; duration_days: number }
 
@@ -87,7 +87,8 @@ export class Shop {
   checkoutUrl() {
     const it = this.cart(), c = this.config();
     if (!it || !c) return '';
-    return `${c.portal_url}/comprar?plan=${encodeURIComponent(it.plan_id)}&country=${it.country}&lang=${this.i18n.lang()}`;
+    let ref = ''; try { ref = localStorage.getItem('cvpn_ref') || ''; } catch { /* */ }
+    return `${c.portal_url}/comprar?plan=${encodeURIComponent(it.plan_id)}&country=${it.country}&lang=${this.i18n.lang()}${ref ? `&ref=${encodeURIComponent(ref)}` : ''}`;
   }
   dur(days: number) {
     if (days === 365 || days === 366) return this.i18n.t('dur.year1');

@@ -22,7 +22,8 @@ const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
           <div class="grow"><div class="text-lg font-semibold">{{ o.plan_name }}</div><div class="text-xs opacity-60">{{ i18n.date(o.createdAt) }} · #{{ o.id.slice(0, 8) }}</div></div>
           <span class="badge" [class]="cls(o.state_effective)">{{ ('pay.' + o.state_effective) | t }}</span>
         </div>
-        <div><div class="text-xs opacity-60">{{ 'ord.amount' | t }}</div><div class="text-3xl font-extrabold">{{ money(o.amount, o.currency) }}</div></div>
+        <div><div class="text-xs opacity-60">{{ 'ord.amount' | t }}</div><div class="text-3xl font-extrabold">{{ money(o.amount, o.currency) }}</div>
+          @if (o.discount) { <div class="text-sm"><span class="line-through opacity-60">{{ money(o.list_amount, o.currency) }}</span> <span class="badge badge-success badge-sm">🎟️ −{{ o.discount.kind === 'percent' ? o.discount.value + '%' : money(o.discount.off, o.currency) }} · {{ ('buy.why.' + o.discount.origin) | t }}</span></div> }</div>
 
         @switch (o.state_effective) {
           @case ('paid') {
