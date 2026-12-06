@@ -35,6 +35,12 @@ const BADGE: Record<string, string> = { connected: 'badge-success', qr: 'badge-w
           @if (d.state.status === 'connected' && d.state.me) {
             <div class="text-sm">{{ 'wa.number' | t }}: <b>+{{ d.state.me.id }}</b> @if (d.state.me.name) { · {{ d.state.me.name }} }</div>
           }
+          @if (d.link) {
+            <div class="divider my-1"></div>
+            <div class="text-sm font-semibold">{{ 'wa.clientLink' | t }}</div>
+            <div class="join w-full"><input class="input input-bordered input-sm join-item grow font-mono text-xs" [value]="d.link" readonly /><button type="button" class="btn btn-sm join-item" (click)="act.copy(d.link)">{{ 'common.copy' | t }}</button></div>
+            <div class="text-xs opacity-70">{{ 'wa.clientLinkHelp' | t }}</div>
+          }
           @if (d.state.status === 'qr' && d.state.qr) {
             <div class="font-semibold">{{ 'wa.scanTitle' | t }}</div>
             <img [src]="d.state.qr" alt="QR" class="w-64 h-64 bg-white p-2 rounded-box self-center" />
@@ -142,7 +148,7 @@ export class WhatsappSettings implements OnInit, OnDestroy {
   async load() { const r = await this.act.run(() => this.api.get('/api/whatsapp-admin')); if (r) this.take(r); }
   // Solo el estado (no pisa lo que se está editando).
   async refreshState() {
-    try { const r: any = await this.api.get('/api/whatsapp-admin'); const cur = this.d(); if (cur) this.d.set({ ...cur, state: r.state, env_admins: r.env_admins }); } catch { /* se reintenta */ }
+    try { const r: any = await this.api.get('/api/whatsapp-admin'); const cur = this.d(); if (cur) this.d.set({ ...cur, state: r.state, env_admins: r.env_admins, link: r.link }); } catch { /* se reintenta */ }
   }
   async save() {
     const s = this.s, cloud: any = { phone_number_id: s.cloud.phone_number_id, waba_id: s.cloud.waba_id, verify_token: s.cloud.verify_token, template_name: s.cloud.template_name, template_lang: s.cloud.template_lang, api_version: s.cloud.api_version };

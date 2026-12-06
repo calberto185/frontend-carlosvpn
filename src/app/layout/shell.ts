@@ -17,8 +17,10 @@ const NAV: (NavItem | NavGroup)[] = [
   { group: 'nav.g.sales', icon: '🧑‍🤝‍🧑', children: [
     { path: '/clients', key: 'clients', label: 'nav.clients', icon: '👥' },
     { path: '/subscriptions', key: 'subscriptions', label: 'nav.subscriptions', icon: '🔑' },
+    { path: '/usage', key: 'usage', label: 'nav.usage', icon: '📈' },
     { path: '/payments', key: 'payments', label: 'nav.payments', icon: '💳' },
     { path: '/campaigns', key: 'campaigns', label: 'nav.campaigns', icon: '📣' },
+    { path: '/promotions', key: 'promotions', label: 'nav.promotions', icon: '🎟️' },
   ] },
   { group: 'nav.g.money', icon: '💰', children: [
     { path: '/finance', key: 'finance', label: 'nav.finance', icon: '💵' },
@@ -27,6 +29,7 @@ const NAV: (NavItem | NavGroup)[] = [
   { group: 'nav.g.catalog', icon: '🛍️', children: [
     { path: '/plans', key: 'settings/plans', label: 'nav.plans', icon: '📦' },
     { path: '/payment-methods', key: 'settings/payment-methods', label: 'nav.methods', icon: '🏦' },
+    { path: '/gateways', key: 'settings/payment-methods', label: 'nav.gateways', icon: '⚡' },
     { path: '/countries', key: 'settings/countries', label: 'nav.countries', icon: '🌍' },
     { path: '/shop', key: 'settings/shop', label: 'nav.shop', icon: '🛒' },
     { path: '/legal', key: 'settings/legal', label: 'nav.legal', icon: '📜' },
@@ -36,6 +39,7 @@ const NAV: (NavItem | NavGroup)[] = [
     { path: '/whatsapp', key: 'settings/whatsapp', label: 'nav.whatsapp', icon: '📱' },
     { path: '/email', key: 'settings/email', label: 'nav.email', icon: '✉️' },
     { path: '/notifications', key: 'notifications', label: 'nav.notifications', icon: '🔔' },
+    { path: '/support-kit', key: 'messages', label: 'nav.supportKit', icon: '⚡' },
   ] },
   { group: 'nav.g.infra', icon: '🖥️', children: [
     { path: '/servers', key: 'settings/servers', label: 'nav.panels', icon: '🗄️' },

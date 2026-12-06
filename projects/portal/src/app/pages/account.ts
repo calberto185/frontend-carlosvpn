@@ -20,6 +20,23 @@ import { I18n, LANGS, TPipe } from '../core/i18n';
           <select class="select select-bordered select-sm" [ngModel]="i18n.lang()" (ngModelChange)="setLang($event)">@for (l of langs; track l.code) { <option [value]="l.code">{{ l.label }}</option> }</select></label>
       </div></div>
 
+      @if (ref(); as r) { @if (r.enabled) {
+        <div class="card bg-base-100 shadow mb-3"><div class="card-body p-4 gap-2">
+          <h2 class="font-semibold">🎁 {{ 'ref.title' | t }}</h2>
+          <p class="text-sm">{{ i18n.t('ref.rule').replace('{off}', r.invitee_value).replace('{days}', r.referrer_days) }}</p>
+          <div class="text-sm">{{ 'ref.code' | t }}: <b class="mono text-lg">{{ r.code }}</b></div>
+          @for (l of refLinks(r); track l.k) {
+            <div class="join w-full"><span class="join-item btn btn-sm no-animation w-24">{{ l.label }}</span><input class="input input-bordered input-sm join-item grow mono text-xs" [value]="l.url" readonly /><button class="btn btn-sm join-item" (click)="copy(l.url)">{{ 'ord.copy' | t }}</button></div>
+          }
+          <div class="stats stats-horizontal bg-base-200 text-sm">
+            <div class="stat py-2 px-3"><div class="stat-title text-xs">{{ 'ref.invited' | t }}</div><div class="stat-value text-xl">{{ r.invited }}</div></div>
+            <div class="stat py-2 px-3"><div class="stat-title text-xs">{{ 'ref.converted' | t }}</div><div class="stat-value text-xl">{{ r.converted }}</div></div>
+            <div class="stat py-2 px-3"><div class="stat-title text-xs">{{ 'ref.days' | t }}</div><div class="stat-value text-xl">{{ r.days_earned }}</div></div>
+          </div>
+          @if (r.credit_days) { <p class="text-xs text-success">{{ i18n.t('ref.credit').replace('{days}', r.credit_days) }}</p> }
+        </div></div>
+      } }
+
       <div class="card bg-base-100 shadow mb-3"><div class="card-body p-4 gap-2">
         <h2 class="font-semibold">🔑 {{ 'acc.password' | t }}</h2>
         <p class="text-xs opacity-60">{{ 'acc.passwordSet' | t }}: {{ i18n.date(m.password_set_at) }}</p>
@@ -53,6 +70,10 @@ import { I18n, LANGS, TPipe } from '../core/i18n';
 })
 export class Account {
   private api = inject(Api);
+  ref = signal<any>(null);
+  constructor() { this.api.get('/api/portal/referral').then((r) => this.ref.set(r)).catch(() => null); }
+  refLinks = (r: any) => [{ k: 'tg', label: 'Telegram', url: r.links.telegram }, { k: 'wa', label: 'WhatsApp', url: r.links.whatsapp }, { k: 'web', label: 'Web', url: r.links.shop }].filter((x) => x.url);
+  async copy(t: string) { try { await navigator.clipboard.writeText(t); } catch { prompt('', t); } }
   s = inject(Session); i18n = inject(I18n);
   langs = LANGS;
   cur = ''; nw = ''; nw2 = ''; pwMsg = signal(''); pwOk = signal(false);
