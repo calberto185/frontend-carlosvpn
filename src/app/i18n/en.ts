@@ -1138,7 +1138,7 @@ export const en: Record<Key, string> = {
   "cal.vis.mineOnly": "Only my private ones",
   "cal.vis.teamOnly": "Team events",
   "wa.clientLink": "Link for your clients",
-  "wa.clientLinkHelp": "Opens the bot chat with “Hello” typed; when sent, the bot replies with the menu (Buy, My subscriptions, Support…). Share it on social media, statuses or ads. The shop already shows a WhatsApp button.",
+  "wa.clientLinkHelp": "Opens the bot chat with the initial message typed; when sent, the bot replies with the menu (Buy, My subscriptions, Support…). Share it on social media, statuses or ads. The shop already shows a WhatsApp button.",
   "nav.promotions": "Promotions",
   "promo.title": "Promotions",
   "promo.tab.coupons": "Coupons",
@@ -1324,4 +1324,9 @@ export const en: Record<Key, string> = {
   "gw.cryptobot.steps": "1. In Telegram open @CryptoBot → Crypto Pay → Create app.\n2. Copy the app token and paste it here.\n3. In the app enable Webhooks and paste the webhook URL.",
   "act.gateway_settings": "Changed a payment gateway's keys",
   "pay.gwCheck": "Check with the gateway",
+  "shop.contact": "Contact button",
+  "shop.contactEmail": "Contact email (empty = hidden)",
+  "shop.contactHelp": "Shown in the shop's floating button and footer. WhatsApp shows if the bot is on; Telegram, if the Telegram bot is set up.",
+  "wa.greeting": "Link's initial message",
+  "wa.greetingHelp": "It's what's pre-typed when the client opens the WhatsApp link (shop, invites, this link). The bot recognizes it and replies with the menu. Empty = the sample text. The client's language is used.",
 };

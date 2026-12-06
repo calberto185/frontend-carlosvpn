@@ -35,6 +35,13 @@ const BADGE: Record<string, string> = { connected: 'badge-success', qr: 'badge-w
           @if (d.state.status === 'connected' && d.state.me) {
             <div class="text-sm">{{ 'wa.number' | t }}: <b>+{{ d.state.me.id }}</b> @if (d.state.me.name) { · {{ d.state.me.name }} }</div>
           }
+          @if (s) {
+            <div class="divider my-1"></div>
+            <div class="text-sm font-semibold">✍️ {{ 'wa.greeting' | t }}</div>
+            <div class="tabs tabs-boxed tabs-xs w-fit">@for (l of glangs; track l) { <a class="tab uppercase" [class.tab-active]="gl === l" (click)="gl = l">{{ l }}</a> }</div>
+            <input class="input input-bordered input-sm" maxlength="120" [(ngModel)]="s.greeting[gl]" [placeholder]="d.settings.greeting_defaults?.[gl] || ''" [disabled]="!canEdit" />
+            <div class="text-xs opacity-70">{{ 'wa.greetingHelp' | t }}</div>
+          }
           @if (d.link) {
             <div class="divider my-1"></div>
             <div class="text-sm font-semibold">{{ 'wa.clientLink' | t }}</div>
@@ -124,6 +131,7 @@ export class WhatsappSettings implements OnInit, OnDestroy {
   secrets = [{ k: 'access_token', l: 'wa.token' }, { k: 'app_secret', l: 'wa.appSecret' }];
   d = signal<any>(null); busy = signal(false);
   s: any = null; admins = '';
+  glangs = ['es', 'en', 'ru', 'zh', 'ar', 'hi', 'bn']; gl = 'es';
   sec: Record<string, string> = { access_token: '', app_secret: '' };
   clear: Record<string, boolean> = { access_token: false, app_secret: false };
   testTo = ''; testing = signal(false); testState = signal(''); testError = signal('');
@@ -141,7 +149,7 @@ export class WhatsappSettings implements OnInit, OnDestroy {
 
   private take(r: any) {
     this.d.set(r);
-    this.s = structuredClone(r.settings);
+    this.s = structuredClone(r.settings); this.s.greeting ||= {};
     this.admins = (r.settings.admins || []).join(', ');
     this.sec = { access_token: '', app_secret: '' }; this.clear = { access_token: false, app_secret: false };
   }
@@ -154,7 +162,7 @@ export class WhatsappSettings implements OnInit, OnDestroy {
     const s = this.s, cloud: any = { phone_number_id: s.cloud.phone_number_id, waba_id: s.cloud.waba_id, verify_token: s.cloud.verify_token, template_name: s.cloud.template_name, template_lang: s.cloud.template_lang, api_version: s.cloud.api_version };
     for (const k of ['access_token', 'app_secret']) { if (this.sec[k].trim()) cloud[k] = this.sec[k].trim(); else if (this.clear[k]) cloud[`clear_${k}`] = true; }
     this.busy.set(true);
-    const r = await this.act.run(() => this.api.put('/api/whatsapp-admin', { enabled: !!s.enabled, provider: s.provider, admins: this.admins, cloud }), 'common.saved');
+    const r = await this.act.run(() => this.api.put('/api/whatsapp-admin', { enabled: !!s.enabled, provider: s.provider, admins: this.admins, greeting: s.greeting, cloud }), 'common.saved');
     this.busy.set(false);
     if (r) this.take(r);
   }
