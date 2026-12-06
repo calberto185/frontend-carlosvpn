@@ -1,0 +1,135 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Api } from '../core/api';
+import { Auth } from '../core/auth';
+import { Act } from '../shared/act';
+import { I18n, TPipe } from '../i18n/i18n';
+
+const COLOR: Record<string, string> = { renewal: 'badge-warning', check: 'badge-info', task: 'badge-primary', other: 'badge-ghost' };
+
+// Panel → Agenda: renovaciones, comprobaciones y tareas pendientes. Avisa a los admins N días antes de cada fecha.
+@Component({
+  selector: 'app-calendar',
+  imports: [FormsModule, TPipe],
+  template: `
+    <div class="flex flex-wrap items-center gap-2 mb-4">
+      <h1 class="text-2xl grow">📅 {{ 'cal.title' | t }}</h1>
+      <label class="label cursor-pointer gap-2"><input type="checkbox" class="checkbox checkbox-sm" [(ngModel)]="showDone" /><span class="label-text">{{ 'cal.showDone' | t }}</span></label>
+      @if (canCreate) { <button class="btn btn-primary btn-sm" (click)="open(null, '')">+ {{ 'cal.new' | t }}</button> }
+    </div>
+    <div class="grid gap-4 xl:grid-cols-3">
+      <div class="card bg-base-100 shadow xl:col-span-2"><div class="card-body p-3 sm:p-4">
+        <div class="flex items-center gap-2 mb-2">
+          <button class="btn btn-sm btn-ghost" (click)="move(-1)">◀</button>
+          <div class="grow text-center font-semibold capitalize">{{ monthLabel() }}</div>
+          <button class="btn btn-sm btn-ghost" (click)="goToday()">{{ 'cal.today' | t }}</button>
+          <button class="btn btn-sm btn-ghost" (click)="move(1)">▶</button>
+        </div>
+        <div class="grid grid-cols-7 text-xs text-center opacity-60 mb-1">@for (w of weekdays(); track $index) { <div>{{ w }}</div> }</div>
+        <div class="grid grid-cols-7 gap-1">
+          @for (c of cells(); track c.key) {
+            <div class="min-h-20 rounded-box border p-1 text-xs" [class.border-primary]="c.date === today()" [class.border-base-200]="c.date !== today()" [class.opacity-40]="!c.inMonth"
+              [class.cursor-pointer]="canCreate" (click)="canCreate && open(null, c.date)">
+              <div class="text-right" [class.font-bold]="c.date === today()">{{ c.day }}</div>
+              @for (e of c.events; track e.id) {
+                <div class="badge badge-sm w-full justify-start truncate mt-0.5 h-auto py-0.5" [class]="color(e)" [class.line-through]="e.done" [title]="e.title" (click)="$event.stopPropagation(); open(e, '')">{{ e.title }}</div>
+              }
+            </div>
+          }
+        </div>
+      </div></div>
+      <div class="space-y-4">
+        @if (overdue().length) {
+          <div class="card bg-base-100 shadow border border-error"><div class="card-body p-4 gap-2">
+            <div class="font-semibold text-error">⚠️ {{ 'cal.overdue' | t }}</div>
+            @for (e of overdue(); track e.id) {
+              <button class="text-left text-sm hover:underline" (click)="open(e, '')"><span class="font-mono opacity-70">{{ e.date }}</span> {{ e.title }}</button> }
+          </div></div>
+        }
+        <div class="card bg-base-100 shadow"><div class="card-body p-4 gap-2">
+          <div class="font-semibold">{{ 'cal.upcoming' | t }}</div>
+          @for (e of upcoming(); track e.id) {
+            <button class="text-left text-sm flex gap-2 items-start hover:underline" (click)="open(e, '')">
+              <span class="badge badge-sm shrink-0" [class]="color(e)">{{ left(e) }}</span><span><span class="font-mono opacity-70">{{ e.date }}</span> {{ e.title }}</span></button>
+          } @empty { <div class="text-sm opacity-60">{{ 'cal.none' | t }}</div> }
+        </div></div>
+        <div class="card bg-base-100 shadow"><div class="card-body p-4 gap-2">
+          <div class="font-semibold">{{ 'cal.undated' | t }}</div>
+          @for (e of undated(); track e.id) {
+            <div class="flex items-start gap-2 text-sm">
+              @if (canEdit) { <input type="checkbox" class="checkbox checkbox-sm mt-0.5" [checked]="e.done" (change)="toggle(e)" /> }
+              <button class="text-left hover:underline" [class.line-through]="e.done" [class.opacity-60]="e.done" (click)="open(e, '')">{{ e.title }}</button>
+            </div>
+          } @empty { <div class="text-sm opacity-60">{{ 'cal.none' | t }}</div> }
+        </div></div>
+      </div>
+    </div>
+
+    @if (f) {
+      <dialog class="modal modal-open"><div class="modal-box max-w-lg">
+        <h3 class="font-bold text-lg mb-3">{{ (f.id ? 'cal.edit' : 'cal.new') | t }}</h3>
+        <div class="space-y-3">
+          <label class="form-control"><span class="label-text">{{ 'cal.f.title' | t }}</span><input class="input input-bordered" maxlength="120" [(ngModel)]="f.title" [disabled]="!editable()" /></label>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="form-control"><span class="label-text">{{ 'cal.f.date' | t }}</span><input type="date" class="input input-bordered" [(ngModel)]="f.date" [disabled]="!editable()" /></label>
+            <label class="form-control"><span class="label-text">{{ 'cal.f.category' | t }}</span>
+              <select class="select select-bordered" [(ngModel)]="f.category" [disabled]="!editable()">@for (c of cats; track c) { <option [value]="c">{{ 'cal.c.' + c | t }}</option> }</select></label>
+          </div>
+          <label class="form-control"><span class="label-text">{{ 'cal.f.remind' | t }}</span><input class="input input-bordered font-mono" [(ngModel)]="f.remind" placeholder="30, 7, 1" [disabled]="!editable()" />
+            <span class="label-text-alt opacity-70 mt-1">{{ 'cal.f.remindHelp' | t }}</span></label>
+          <label class="form-control"><span class="label-text">{{ 'cal.f.notes' | t }}</span><textarea class="textarea textarea-bordered h-32" maxlength="2000" [(ngModel)]="f.notes" [disabled]="!editable()"></textarea></label>
+          <label class="label cursor-pointer justify-start gap-2"><input type="checkbox" class="checkbox" [(ngModel)]="f.done" [disabled]="!editable()" /><span class="label-text">{{ 'cal.f.done' | t }}</span></label>
+        </div>
+        <div class="modal-action">
+          @if (f.id && canDelete) { <button class="btn btn-error btn-outline btn-sm me-auto" (click)="remove()">{{ 'common.delete' | t }}</button> }
+          <button class="btn btn-sm" (click)="f = null">{{ 'common.cancel' | t }}</button>
+          @if (editable()) { <button class="btn btn-primary btn-sm" [disabled]="!f.title" (click)="save()">{{ 'common.save' | t }}</button> }
+        </div>
+      </div><div class="modal-backdrop" (click)="f = null"></div></dialog>
+    }
+  `,
+})
+export class Calendar implements OnInit {
+  private api = inject(Api); private i18n = inject(I18n);
+  act = inject(Act); auth = inject(Auth);
+  canCreate = this.auth.can('calendar', 'create'); canEdit = this.auth.can('calendar', 'update'); canDelete = this.auth.can('calendar', 'delete');
+  cats = ['renewal', 'check', 'task', 'other'];
+  events = signal<any[]>([]); today = signal(''); month = signal(new Date());
+  showDoneSig = signal(false);
+  get showDone() { return this.showDoneSig(); } set showDone(v: boolean) { this.showDoneSig.set(v); }
+  f: any = null;
+  editable = () => (this.f?.id ? this.canEdit : this.canCreate);
+  color = (e: any) => COLOR[e.category] || 'badge-ghost';
+  private visible = computed(() => this.events().filter((e) => this.showDoneSig() || !e.done));
+  monthLabel = computed(() => new Intl.DateTimeFormat(this.i18n.lang(), { month: 'long', year: 'numeric' }).format(this.month()));
+  weekdays = computed(() => { const f = new Intl.DateTimeFormat(this.i18n.lang(), { weekday: 'short' }); return Array.from({ length: 7 }, (_, i) => f.format(new Date(Date.UTC(2024, 0, 1 + i)))); }); // semana desde el lunes
+  cells = computed(() => {
+    const m = this.month(), y = m.getFullYear(), mo = m.getMonth();
+    const first = new Date(Date.UTC(y, mo, 1)), shift = (first.getUTCDay() + 6) % 7;
+    const start = new Date(Date.UTC(y, mo, 1 - shift));
+    const byDate = new Map<string, any[]>(); for (const e of this.visible()) if (e.date) { const l = byDate.get(e.date) || []; l.push(e); byDate.set(e.date, l); }
+    return Array.from({ length: 42 }, (_, i) => { const d = new Date(start.getTime() + i * 86400e3), iso = d.toISOString().slice(0, 10); return { key: iso, date: iso, day: d.getUTCDate(), inMonth: d.getUTCMonth() === mo, events: byDate.get(iso) || [] }; });
+  });
+  upcoming = computed(() => this.events().filter((e) => !e.done && e.date && e.date >= this.today()).slice(0, 12));
+  overdue = computed(() => this.events().filter((e) => !e.done && e.date && e.date < this.today()));
+  undated = computed(() => this.visible().filter((e) => !e.date));
+  left = (e: any) => { const n = Math.round((Date.parse(e.date) - Date.parse(this.today())) / 86400e3); return n === 0 ? this.i18n.t('cal.today') : `${n} d`; };
+
+  async ngOnInit() { await this.load(); }
+  async load() { const r: any = await this.act.run(() => this.api.get('/api/calendar')); if (r) { this.events.set(r.events); this.today.set(r.today); } }
+  move(n: number) { const m = this.month(); this.month.set(new Date(m.getFullYear(), m.getMonth() + n, 1)); }
+  goToday() { this.month.set(new Date()); }
+  open(e: any, date: string) {
+    this.f = e ? { ...e, date: e.date || '', remind: (e.remind || []).join(', ') } : { id: null, title: '', date, category: 'task', remind: date ? '1' : '', notes: '', done: false };
+  }
+  async save() {
+    const f = this.f, body = { title: f.title, date: f.date || null, category: f.category, remind: f.remind, notes: f.notes, done: !!f.done };
+    const r = await this.act.run(() => (f.id ? this.api.put(`/api/calendar/${f.id}`, body) : this.api.post('/api/calendar', body)), 'common.saved');
+    if (r) { this.f = null; await this.load(); }
+  }
+  async toggle(e: any) { if (await this.act.run(() => this.api.put(`/api/calendar/${e.id}`, { done: !e.done }))) await this.load(); }
+  async remove() {
+    if (!confirm(this.i18n.t('common.confirm'))) return;
+    if (await this.act.run(() => this.api.delete(`/api/calendar/${this.f.id}`), 'common.saved')) { this.f = null; await this.load(); }
+  }
+}

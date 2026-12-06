@@ -11,6 +11,7 @@ type NavGroup = { group: string; icon: string; children: NavItem[] };
 const NAV: (NavItem | NavGroup)[] = [
   { path: '/', key: 'dashboard', label: 'nav.dashboard', exact: true },
   { path: '/inbox', key: 'messages', label: 'nav.messages' },
+  { path: '/calendar', key: 'calendar', label: 'nav.calendar' },
   { path: '/clients', key: 'clients', label: 'nav.clients' },
   { path: '/subscriptions', key: 'subscriptions', label: 'nav.subscriptions' },
   { path: '/payments', key: 'payments', label: 'nav.payments' },
@@ -18,6 +19,7 @@ const NAV: (NavItem | NavGroup)[] = [
   { path: '/payment-methods', key: 'settings/payment-methods', label: 'nav.methods' },
   { path: '/countries', key: 'settings/countries', label: 'nav.countries' },
   { path: '/servers', key: 'settings/servers', label: 'nav.panels' },
+  { path: '/monitor', key: 'monitor', label: 'nav.monitor' },
   { path: '/notifications', key: 'notifications', label: 'nav.notifications' },
   { path: '/shop', key: 'settings/shop', label: 'nav.shop' },
   // Medios de comunicación con clientes y admins: agrupados en un submenú.
