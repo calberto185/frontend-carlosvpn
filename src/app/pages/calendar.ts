@@ -21,7 +21,7 @@ const COLOR: Record<string, string> = { renewal: 'badge-warning', check: 'badge-
       <div class="card bg-base-100 shadow xl:col-span-2"><div class="card-body p-3 sm:p-4">
         <div class="flex items-center gap-2 mb-2">
           <button class="btn btn-sm btn-ghost" (click)="move(-1)">◀</button>
-          <div class="grow text-center font-semibold capitalize">{{ monthLabel() }}</div>
+          <div class="grow text-center font-semibold">{{ monthLabel() }}</div>
           <button class="btn btn-sm btn-ghost" (click)="goToday()">{{ 'cal.today' | t }}</button>
           <button class="btn btn-sm btn-ghost" (click)="move(1)">▶</button>
         </div>
@@ -101,8 +101,8 @@ export class Calendar implements OnInit {
   editable = () => (this.f?.id ? this.canEdit : this.canCreate);
   color = (e: any) => COLOR[e.category] || 'badge-ghost';
   private visible = computed(() => this.events().filter((e) => this.showDoneSig() || !e.done));
-  monthLabel = computed(() => new Intl.DateTimeFormat(this.i18n.lang(), { month: 'long', year: 'numeric' }).format(this.month()));
-  weekdays = computed(() => { const f = new Intl.DateTimeFormat(this.i18n.lang(), { weekday: 'short' }); return Array.from({ length: 7 }, (_, i) => f.format(new Date(Date.UTC(2024, 0, 1 + i)))); }); // semana desde el lunes
+  monthLabel = computed(() => { const t = new Intl.DateTimeFormat(this.i18n.lang(), { month: 'long', year: 'numeric' }).format(this.month()); return t.charAt(0).toUpperCase() + t.slice(1); }); // «Diciembre de 2026»
+  weekdays = computed(() => { const f = new Intl.DateTimeFormat(this.i18n.lang(), { weekday: 'short', timeZone: 'UTC' }); return Array.from({ length: 7 }, (_, i) => f.format(new Date(Date.UTC(2024, 0, 1 + i)))); }); // semana desde el lunes
   cells = computed(() => {
     const m = this.month(), y = m.getFullYear(), mo = m.getMonth();
     const first = new Date(Date.UTC(y, mo, 1)), shift = (first.getUTCDay() + 6) % 7;
