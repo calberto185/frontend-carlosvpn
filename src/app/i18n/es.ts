@@ -587,5 +587,6 @@ export const es = {
   "act.telegram_test": "Envió una prueba por Telegram",
   "act.email_settings": "Cambió los ajustes de correo",
   "act.email_test": "Envió un correo de prueba",
+  "nav.channels": "Comunicación",
 } as const;
 export type Key = keyof typeof es;

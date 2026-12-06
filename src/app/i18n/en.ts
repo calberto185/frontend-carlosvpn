@@ -586,4 +586,5 @@ export const en: Record<Key, string> = {
   "act.telegram_test": "Sent a Telegram test",
   "act.email_settings": "Changed email settings",
   "act.email_test": "Sent a test email",
+  "nav.channels": "Communication",
 };

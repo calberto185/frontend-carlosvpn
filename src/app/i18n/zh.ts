@@ -586,4 +586,5 @@ export const zh: Record<Key, string> = {
   "act.telegram_test": "发送了 Telegram 测试",
   "act.email_settings": "修改了邮件设置",
   "act.email_test": "发送了测试邮件",
+  "nav.channels": "通讯",
 };

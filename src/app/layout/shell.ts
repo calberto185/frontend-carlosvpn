@@ -1,11 +1,14 @@
-import { Component, OnDestroy, OnInit, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs/operators';
 import { Auth } from '../core/auth';
 import { Attention } from '../core/attention';
 import { Realtime } from '../core/realtime';
 import { I18n, LANGS, TPipe } from '../i18n/i18n';
 
-const NAV = [
+type NavItem = { path: string; key: string; label: string; exact?: boolean };
+type NavGroup = { group: string; icon: string; children: NavItem[] };
+const NAV: (NavItem | NavGroup)[] = [
   { path: '/', key: 'dashboard', label: 'nav.dashboard', exact: true },
   { path: '/inbox', key: 'messages', label: 'nav.messages' },
   { path: '/clients', key: 'clients', label: 'nav.clients' },
@@ -17,9 +20,12 @@ const NAV = [
   { path: '/servers', key: 'settings/servers', label: 'nav.panels' },
   { path: '/notifications', key: 'notifications', label: 'nav.notifications' },
   { path: '/shop', key: 'settings/shop', label: 'nav.shop' },
-  { path: '/telegram', key: 'settings/telegram', label: 'nav.telegram' },
-  { path: '/whatsapp', key: 'settings/whatsapp', label: 'nav.whatsapp' },
-  { path: '/email', key: 'settings/email', label: 'nav.email' },
+  // Medios de comunicación con clientes y admins: agrupados en un submenú.
+  { group: 'nav.channels', icon: '💬', children: [
+    { path: '/telegram', key: 'settings/telegram', label: 'nav.telegram' },
+    { path: '/whatsapp', key: 'settings/whatsapp', label: 'nav.whatsapp' },
+    { path: '/email', key: 'settings/email', label: 'nav.email' },
+  ] },
   { path: '/settings', key: 'settings/general', label: 'nav.settings' },
   { path: '/activity', key: 'activity', label: 'nav.activity' },
   { path: '/roles', key: 'roles', label: 'nav.roles' },
@@ -56,8 +62,17 @@ const THEME = 'cvpn_theme';
         <aside class="w-64 min-h-full bg-base-100 border-e border-base-300 p-3">
           <div class="text-xl font-extrabold text-primary px-3 py-3">{{ 'app.name' | t }}</div>
           <ul class="menu gap-1">
-            @for (n of items(); track n.path) {
+            @for (n of items(); track $index) {
+              @if (isGroup(n)) {
+                <li><details [attr.open]="groupOpen(n) ? '' : null">
+                  <summary>{{ n.icon }} {{ n.group | t }}</summary>
+                  <ul>
+                    @for (c of n.children; track c.path) { <li><a [routerLink]="c.path" routerLinkActive="active">{{ c.label | t }}</a></li> }
+                  </ul>
+                </details></li>
+              } @else {
               <li><a [routerLink]="n.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!n.exact }">{{ n.label | t }}@if (n.path === '/payments' && attention.n() > 0) { <span class="badge badge-warning badge-sm ms-auto" [title]="'pay.attention' | t">{{ attention.n() }}</span> }@if (n.path === '/inbox' && attention.unread() > 0) { <span class="badge badge-error badge-sm ms-auto" [title]="'msg.unread' | t">{{ attention.unread() }}</span> }</a></li>
+              }
             }
           </ul>
         </aside>
@@ -74,8 +89,20 @@ export class Shell implements OnInit, OnDestroy {
   i18n = inject(I18n);
   langs = LANGS;
   // Solo se muestran las secciones que el rol puede ver (el servidor lo vuelve a comprobar en cada llamada).
-  items = computed(() => { this.auth.perms(); return NAV.filter((n) => n.key === 'dashboard' || this.auth.can(n.key, 'view')); });
+  // Un grupo aparece si el rol puede ver al menos una de sus páginas (y solo con esas).
+  items = computed(() => {
+    this.auth.perms();
+    const ok = (n: NavItem) => n.key === 'dashboard' || this.auth.can(n.key, 'view');
+    return NAV.map((n) => ('group' in n ? { ...n, children: n.children.filter(ok) } : n)).filter((n: any) => ('group' in n ? n.children.length > 0 : ok(n))) as any[];
+  });
+  private url = signal('');
+  isGroup = (n: any): n is NavGroup => 'group' in n;
+  // El submenú se abre solo cuando estás en una de sus páginas.
+  groupOpen = (g: NavGroup) => g.children.some((c) => this.url().startsWith(c.path));
   constructor() {
+    const router = inject(Router);
+    this.url.set(router.url);
+    router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e: any) => this.url.set(e.urlAfterRedirects));
     let t: string | null = null;
     try { t = localStorage.getItem(THEME); } catch { /* sin almacenamiento */ }
     document.documentElement.setAttribute('data-theme', t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
