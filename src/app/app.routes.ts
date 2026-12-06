@@ -20,6 +20,8 @@ export const routes: Routes = [
       { path: 'settings', canActivate: [permGuard('settings/general')], loadComponent: () => import('./pages/settings').then((m) => m.Settings) },
       { path: 'shop', canActivate: [permGuard('settings/shop')], loadComponent: () => import('./pages/shop-settings').then((m) => m.ShopSettings) },
       { path: 'whatsapp', canActivate: [permGuard('settings/whatsapp')], loadComponent: () => import('./pages/whatsapp-settings').then((m) => m.WhatsappSettings) },
+      { path: 'telegram', canActivate: [permGuard('settings/telegram')], loadComponent: () => import('./pages/telegram-settings').then((m) => m.TelegramSettings) },
+      { path: 'email', canActivate: [permGuard('settings/email')], loadComponent: () => import('./pages/email-settings').then((m) => m.EmailSettings) },
       { path: 'notifications', canActivate: [permGuard('notifications')], loadComponent: () => import('./pages/notifications').then((m) => m.Notifications) },
       { path: 'activity', canActivate: [permGuard('activity')], loadComponent: () => import('./pages/activity').then((m) => m.Activity) },
       { path: 'roles', canActivate: [permGuard('roles')], loadComponent: () => import('./pages/roles').then((m) => m.Roles) },
