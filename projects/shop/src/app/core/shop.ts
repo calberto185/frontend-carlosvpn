@@ -13,7 +13,7 @@ export interface Catalog { country: Country; plans: Plan[]; methods: { id: strin
 export interface Config {
   lang: string; languages: { enabled: string[]; default: string }; brand: string; theme: Theme; font: string; font_stack: string; font_url: string | null;
   logo_url: string | null; favicon_url: string | null; sections: { features: boolean; how: boolean; methods: boolean }; strings: Record<string, string>;
-  meta: { title: string; description: string }; support_url: string; bot_url: string; wa_url?: string | null; portal_url: string; country_hint: string | null;
+  meta: { title: string; description: string }; support_url: string; bot_url: string; wa_url?: string | null; contact_email?: string; portal_url: string; country_hint: string | null;
 }
 export interface CartItem { plan_id: string; country: string; name: string; price: Price; duration_days: number }
 

@@ -1138,7 +1138,7 @@ export const hi: Record<Key, string> = {
   "cal.vis.mineOnly": "केवल मेरे निजी",
   "cal.vis.teamOnly": "टीम इवेंट",
   "wa.clientLink": "आपके ग्राहकों के लिए लिंक",
-  "wa.clientLinkHelp": "बॉट चैट को «नमस्ते» लिखे हुए खोलता है; भेजने पर बॉट मेनू दिखाता है (खरीदें, मेरी सदस्यताएँ, सहायता…)। इसे सोशल मीडिया या विज्ञापनों में साझा करें। शॉप में WhatsApp बटन पहले से है।",
+  "wa.clientLinkHelp": "बॉट चैट को पहला संदेश लिखे हुए खोलता है; भेजने पर बॉट मेनू दिखाता है (खरीदें, मेरी सदस्यताएँ, सहायता…)। इसे सोशल मीडिया या विज्ञापनों में साझा करें। शॉप में WhatsApp बटन पहले से है।",
   "nav.promotions": "प्रमोशन",
   "promo.title": "प्रमोशन",
   "promo.tab.coupons": "कूपन",
@@ -1324,4 +1324,9 @@ export const hi: Record<Key, string> = {
   "gw.cryptobot.steps": "1. Telegram में @CryptoBot → Crypto Pay → ऐप बनाएँ।\n2. टोकन कॉपी कर यहाँ चिपकाएँ।\n3. Webhooks चालू कर URL चिपकाएँ।",
   "act.gateway_settings": "पेमेंट गेटवे की कुंजियाँ बदलीं",
   "pay.gwCheck": "गेटवे में जाँचें",
+  "shop.contact": "संपर्क बटन",
+  "shop.contactEmail": "संपर्क ईमेल (खाली = छिपा)",
+  "shop.contactHelp": "शॉप के फ़्लोटिंग बटन और फ़ुटर में दिखते हैं। बॉट चालू हो तो WhatsApp; Telegram बॉट सेट हो तो Telegram।",
+  "wa.greeting": "लिंक का पहला संदेश",
+  "wa.greetingHelp": "ग्राहक WhatsApp लिंक खोलते समय यही लिखा मिलता है (शॉप, आमंत्रण, यह लिंक)। बॉट इसे पहचानकर मेनू भेजता है। खाली = नमूना पाठ। ग्राहक की भाषा उपयोग होती है।",
 };

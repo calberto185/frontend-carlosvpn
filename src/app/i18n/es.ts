@@ -1139,7 +1139,7 @@ export const es = {
   "cal.vis.mineOnly": "Solo mis privados",
   "cal.vis.teamOnly": "Del equipo",
   "wa.clientLink": "Enlace para tus clientes",
-  "wa.clientLinkHelp": "Abre el chat con el bot con «Hola» ya escrito; al enviarlo, el bot responde con el menú (Comprar, Mis suscripciones, Soporte…). Ponlo en tus redes, estados o anuncios. La tienda ya muestra un botón de WhatsApp.",
+  "wa.clientLinkHelp": "Abre el chat con el bot con el mensaje inicial ya escrito; al enviarlo, el bot responde con el menú (Comprar, Mis suscripciones, Soporte…). Ponlo en tus redes, estados o anuncios. La tienda ya muestra un botón de WhatsApp.",
   "nav.promotions": "Promociones",
   "promo.title": "Promociones",
   "promo.tab.coupons": "Cupones",
@@ -1325,5 +1325,10 @@ export const es = {
   "gw.cryptobot.steps": "1. En Telegram abre @CryptoBot → Crypto Pay → Crear app.\n2. Copia el token de la app y pégalo aquí.\n3. En la app activa Webhooks y pega la URL de webhook.",
   "act.gateway_settings": "Cambió las claves de una pasarela de pago",
   "pay.gwCheck": "Revisar en la pasarela",
+  "shop.contact": "Botón de contacto",
+  "shop.contactEmail": "Correo de contacto (vacío = no se muestra)",
+  "shop.contactHelp": "Aparecen en el botón flotante de la tienda y en el pie. WhatsApp sale si el bot está activo; Telegram, si el bot de Telegram está configurado.",
+  "wa.greeting": "Mensaje inicial del enlace",
+  "wa.greetingHelp": "Es lo que queda escrito cuando el cliente abre el enlace de WhatsApp (tienda, invitaciones, este enlace). El bot lo reconoce y responde con el menú. Vacío = el texto de ejemplo. Se usa el idioma del cliente.",
 } as const;
 export type Key = keyof typeof es;

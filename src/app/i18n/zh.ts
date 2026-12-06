@@ -1138,7 +1138,7 @@ export const zh: Record<Key, string> = {
   "cal.vis.mineOnly": "仅我的私密事件",
   "cal.vis.teamOnly": "团队事件",
   "wa.clientLink": "给客户的链接",
-  "wa.clientLinkHelp": "打开与机器人的聊天并预填“你好”；发送后机器人会回复菜单（购买、我的订阅、客服……）。可分享到社交媒体或广告。商店已显示 WhatsApp 按钮。",
+  "wa.clientLinkHelp": "打开与机器人的聊天并预填初始消息；发送后机器人会回复菜单（购买、我的订阅、客服……）。可分享到社交媒体或广告。商店已显示 WhatsApp 按钮。",
   "nav.promotions": "促销",
   "promo.title": "促销",
   "promo.tab.coupons": "优惠券",
@@ -1324,4 +1324,9 @@ export const zh: Record<Key, string> = {
   "gw.cryptobot.steps": "1. 在 Telegram 打开 @CryptoBot → Crypto Pay → 创建应用。\n2. 复制令牌粘贴到这里。\n3. 启用 Webhooks 并粘贴 URL。",
   "act.gateway_settings": "修改了支付网关密钥",
   "pay.gwCheck": "向网关查询",
+  "shop.contact": "联系按钮",
+  "shop.contactEmail": "联系邮箱（留空则不显示）",
+  "shop.contactHelp": "显示在商店的浮动按钮和页脚。WhatsApp 在机器人开启时显示；Telegram 在配置了 Telegram 机器人时显示。",
+  "wa.greeting": "链接的初始消息",
+  "wa.greetingHelp": "客户打开 WhatsApp 链接（商店、邀请、此链接）时预填的文字。机器人会识别并回复菜单。留空 = 示例文字。按客户语言使用。",
 };

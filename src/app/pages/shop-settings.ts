@@ -51,6 +51,11 @@ const GROUPS: { p: string; k: string }[] = [
                       <input class="input input-bordered input-sm join-item h-10 w-28 font-mono" maxlength="7" [(ngModel)]="s.theme[c]" [disabled]="!canEdit" /></div></label>
                 }
               </div>
+              <div class="font-semibold text-sm mt-2">💬 {{ 'shop.contact' | t }}</div>
+              <label class="label cursor-pointer justify-start gap-2 py-0"><input type="checkbox" class="toggle toggle-sm toggle-success" [(ngModel)]="s.contact.whatsapp" [disabled]="!canEdit" /><span class="label-text">WhatsApp</span></label>
+              <label class="label cursor-pointer justify-start gap-2 py-0"><input type="checkbox" class="toggle toggle-sm toggle-info" [(ngModel)]="s.contact.telegram" [disabled]="!canEdit" /><span class="label-text">Telegram</span></label>
+              <label class="form-control"><span class="label-text text-xs">{{ 'shop.contactEmail' | t }}</span><input type="email" class="input input-bordered input-sm" maxlength="120" placeholder="soporte@carlosvm.me" [(ngModel)]="s.contact.email" [disabled]="!canEdit" /></label>
+              <p class="text-xs opacity-60">{{ 'shop.contactHelp' | t }}</p>
               <div class="font-semibold text-sm mt-2">{{ 'shop.sections' | t }}</div>
               @for (x of ['methods', 'features', 'how']; track x) {
                 <label class="label cursor-pointer justify-start gap-2 py-0"><input type="checkbox" class="toggle toggle-sm" [(ngModel)]="s.sections[x]" [disabled]="!canEdit" /><span class="label-text">{{ 'shop.sec.' + x | t }}</span></label>
@@ -215,13 +220,13 @@ export class ShopSettings implements OnInit {
     this.d.set(r);
     const st = structuredClone(r.settings);
     for (const k of ['title', 'description', 'keywords']) st.meta[k] ||= {};
-    st.texts ||= {}; st.plans ||= {};
+    st.texts ||= {}; st.plans ||= {}; st.contact ||= { whatsapp: true, telegram: true, email: '' };
     this.s = st;
   }
   async load() { const r = await this.act.run(() => this.api.get('/api/shop-admin')); if (r) this.take(r); }
   async save() {
     const s = this.s;
-    const body = { brand: s.brand, theme: s.theme, font: s.font, languages: s.languages, texts: s.texts, meta: s.meta, sections: s.sections,
+    const body = { brand: s.brand, theme: s.theme, font: s.font, languages: s.languages, texts: s.texts, meta: s.meta, sections: s.sections, contact: s.contact,
       plans: Object.fromEntries(Object.entries(s.plans).map(([id, p]: [string, any]) => [id, { hidden: !!p.hidden, badge: p.badge || {}, order: p.order === '' || p.order == null ? null : Number(p.order) }])) };
     this.busy.set(true);
     const r = await this.act.run(() => this.api.put('/api/shop-admin', body), 'common.saved');
