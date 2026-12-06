@@ -1047,4 +1047,9 @@ export const ar: Record<Key, string> = {
   "act.finance_recurring_delete": "حذف مصروفًا ثابتًا",
   "act.finance_settings": "غيّر إعدادات المالية",
   "act.finance_rate": "غيّر أسعار الصرف",
+  "nav.g.sales": "العملاء والمبيعات",
+  "nav.g.money": "المالية والتقارير",
+  "nav.g.catalog": "الكتالوج والمتجر",
+  "nav.g.infra": "البنية التحتية",
+  "nav.g.system": "النظام",
 };

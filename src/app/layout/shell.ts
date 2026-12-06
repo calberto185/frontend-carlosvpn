@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs/operators';
@@ -6,44 +7,55 @@ import { Attention } from '../core/attention';
 import { Realtime } from '../core/realtime';
 import { I18n, LANGS, TPipe } from '../i18n/i18n';
 
-type NavItem = { path: string; key: string; label: string; exact?: boolean };
+type NavItem = { path: string; key: string; label: string; icon: string; exact?: boolean };
 type NavGroup = { group: string; icon: string; children: NavItem[] };
+// Menú lateral por categorías. Lo del día a día va suelto arriba; el resto en secciones plegables.
 const NAV: (NavItem | NavGroup)[] = [
-  { path: '/', key: 'dashboard', label: 'nav.dashboard', exact: true },
-  { path: '/inbox', key: 'messages', label: 'nav.messages' },
-  { path: '/calendar', key: 'calendar', label: 'nav.calendar' },
-  { path: '/reports', key: 'reports', label: 'nav.reports' },
-  { path: '/finance', key: 'finance', label: 'nav.finance' },
-  { path: '/clients', key: 'clients', label: 'nav.clients' },
-  { path: '/subscriptions', key: 'subscriptions', label: 'nav.subscriptions' },
-  { path: '/payments', key: 'payments', label: 'nav.payments' },
-  { path: '/plans', key: 'settings/plans', label: 'nav.plans' },
-  { path: '/payment-methods', key: 'settings/payment-methods', label: 'nav.methods' },
-  { path: '/countries', key: 'settings/countries', label: 'nav.countries' },
-  { path: '/servers', key: 'settings/servers', label: 'nav.panels' },
-  { path: '/monitor', key: 'monitor', label: 'nav.monitor' },
-  { path: '/notifications', key: 'notifications', label: 'nav.notifications' },
-  { path: '/campaigns', key: 'campaigns', label: 'nav.campaigns' },
-  { path: '/shop', key: 'settings/shop', label: 'nav.shop' },
-  { path: '/legal', key: 'settings/legal', label: 'nav.legal' },
-  // Medios de comunicación con clientes y admins: agrupados en un submenú.
-  { group: 'nav.channels', icon: '💬', children: [
-    { path: '/telegram', key: 'settings/telegram', label: 'nav.telegram' },
-    { path: '/whatsapp', key: 'settings/whatsapp', label: 'nav.whatsapp' },
-    { path: '/email', key: 'settings/email', label: 'nav.email' },
+  { path: '/', key: 'dashboard', label: 'nav.dashboard', icon: '🏠', exact: true },
+  { path: '/inbox', key: 'messages', label: 'nav.messages', icon: '💬' },
+  { path: '/calendar', key: 'calendar', label: 'nav.calendar', icon: '📅' },
+  { group: 'nav.g.sales', icon: '🧑‍🤝‍🧑', children: [
+    { path: '/clients', key: 'clients', label: 'nav.clients', icon: '👥' },
+    { path: '/subscriptions', key: 'subscriptions', label: 'nav.subscriptions', icon: '🔑' },
+    { path: '/payments', key: 'payments', label: 'nav.payments', icon: '💳' },
+    { path: '/campaigns', key: 'campaigns', label: 'nav.campaigns', icon: '📣' },
   ] },
-  { path: '/settings', key: 'settings/general', label: 'nav.settings' },
-  { path: '/activity', key: 'activity', label: 'nav.activity' },
-  { path: '/api', key: 'apidocs', label: 'nav.api' },
-  { path: '/roles', key: 'roles', label: 'nav.roles' },
-  { path: '/users', key: 'users', label: 'nav.users' },
+  { group: 'nav.g.money', icon: '💰', children: [
+    { path: '/finance', key: 'finance', label: 'nav.finance', icon: '💵' },
+    { path: '/reports', key: 'reports', label: 'nav.reports', icon: '📊' },
+  ] },
+  { group: 'nav.g.catalog', icon: '🛍️', children: [
+    { path: '/plans', key: 'settings/plans', label: 'nav.plans', icon: '📦' },
+    { path: '/payment-methods', key: 'settings/payment-methods', label: 'nav.methods', icon: '🏦' },
+    { path: '/countries', key: 'settings/countries', label: 'nav.countries', icon: '🌍' },
+    { path: '/shop', key: 'settings/shop', label: 'nav.shop', icon: '🛒' },
+    { path: '/legal', key: 'settings/legal', label: 'nav.legal', icon: '📜' },
+  ] },
+  { group: 'nav.channels', icon: '📡', children: [
+    { path: '/telegram', key: 'settings/telegram', label: 'nav.telegram', icon: '✈️' },
+    { path: '/whatsapp', key: 'settings/whatsapp', label: 'nav.whatsapp', icon: '📱' },
+    { path: '/email', key: 'settings/email', label: 'nav.email', icon: '✉️' },
+    { path: '/notifications', key: 'notifications', label: 'nav.notifications', icon: '🔔' },
+  ] },
+  { group: 'nav.g.infra', icon: '🖥️', children: [
+    { path: '/servers', key: 'settings/servers', label: 'nav.panels', icon: '🗄️' },
+    { path: '/monitor', key: 'monitor', label: 'nav.monitor', icon: '🩺' },
+  ] },
+  { group: 'nav.g.system', icon: '⚙️', children: [
+    { path: '/settings', key: 'settings/general', label: 'nav.settings', icon: '🔧' },
+    { path: '/users', key: 'users', label: 'nav.users', icon: '👤' },
+    { path: '/roles', key: 'roles', label: 'nav.roles', icon: '🛡️' },
+    { path: '/activity', key: 'activity', label: 'nav.activity', icon: '🕓' },
+    { path: '/api', key: 'apidocs', label: 'nav.api', icon: '🔌' },
+  ] },
 ];
+const OPEN = 'cvpn_nav_open';
 const THEME = 'cvpn_theme';
 
 // Estructura de drawer + navbar tomada del layout del frontend anterior (DaisyUI).
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, TPipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, TPipe, NgTemplateOutlet],
   template: `
     <div class="drawer lg:drawer-open">
       <input id="sidebar" type="checkbox" class="drawer-toggle" />
@@ -68,20 +80,25 @@ const THEME = 'cvpn_theme';
         <label for="sidebar" class="drawer-overlay" aria-label="close"></label>
         <aside class="w-64 min-h-full bg-base-100 border-e border-base-300 p-3">
           <div class="text-xl font-extrabold text-primary px-3 py-3">{{ 'app.name' | t }}</div>
-          <ul class="menu gap-1">
+          <ul class="menu gap-0.5 w-full">
             @for (n of items(); track $index) {
               @if (isGroup(n)) {
-                <li><details [attr.open]="groupOpen(n) ? '' : null">
-                  <summary>{{ n.icon }} {{ n.group | t }}</summary>
+                <li><details [open]="isOpen(n)" (toggle)="setOpen(n, $any($event.target).open)">
+                  <summary class="font-medium"><span class="w-5 text-center">{{ n.icon }}</span>{{ n.group | t }}
+                    @if (!isOpen(n) && groupBadge(n); as b) { <span class="badge badge-sm ms-auto" [class]="b.cls">{{ b.n }}</span> }</summary>
                   <ul>
-                    @for (c of n.children; track c.path) { <li><a [routerLink]="c.path" routerLinkActive="active">{{ c.label | t }}</a></li> }
+                    @for (c of n.children; track c.path) { <li><a [routerLink]="c.path" routerLinkActive="active"><span class="w-5 text-center">{{ c.icon }}</span>{{ c.label | t }}<ng-container *ngTemplateOutlet="badge; context: { $implicit: c }" /></a></li> }
                   </ul>
                 </details></li>
               } @else {
-              <li><a [routerLink]="n.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!n.exact }">{{ n.label | t }}@if (n.path === '/payments' && attention.n() > 0) { <span class="badge badge-warning badge-sm ms-auto" [title]="'pay.attention' | t">{{ attention.n() }}</span> }@if (n.path === '/inbox' && attention.unread() > 0) { <span class="badge badge-error badge-sm ms-auto" [title]="'msg.unread' | t">{{ attention.unread() }}</span> }</a></li>
+                <li><a [routerLink]="n.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!n.exact }"><span class="w-5 text-center">{{ n.icon }}</span>{{ n.label | t }}<ng-container *ngTemplateOutlet="badge; context: { $implicit: n }" /></a></li>
               }
             }
           </ul>
+          <ng-template #badge let-n>
+            @if (n.path === '/payments' && attention.n() > 0) { <span class="badge badge-warning badge-sm ms-auto" [title]="'pay.attention' | t">{{ attention.n() }}</span> }
+            @if (n.path === '/inbox' && attention.unread() > 0) { <span class="badge badge-error badge-sm ms-auto" [title]="'msg.unread' | t">{{ attention.unread() }}</span> }
+          </ng-template>
         </aside>
       </div>
     </div>`,
@@ -102,14 +119,26 @@ export class Shell implements OnInit, OnDestroy {
     const ok = (n: NavItem) => n.key === 'dashboard' || this.auth.can(n.key, 'view');
     return NAV.map((n) => ('group' in n ? { ...n, children: n.children.filter(ok) } : n)).filter((n: any) => ('group' in n ? n.children.length > 0 : ok(n))) as any[];
   });
-  private url = signal('');
   isGroup = (n: any): n is NavGroup => 'group' in n;
-  // El submenú se abre solo cuando estás en una de sus páginas.
-  groupOpen = (g: NavGroup) => g.children.some((c) => this.url().startsWith(c.path));
+  // Secciones abiertas: las que el usuario dejó abiertas (se recuerda) más la de la página actual.
+  private opened = signal<Set<string>>(new Set());
+  isOpen = (g: NavGroup) => this.opened().has(g.group);
+  setOpen(g: NavGroup, open: boolean) {
+    if (open === this.isOpen(g)) return;
+    const s = new Set(this.opened()); if (open) s.add(g.group); else s.delete(g.group); this.opened.set(s);
+    try { localStorage.setItem(OPEN, JSON.stringify([...s])); } catch { /* sin almacenamiento */ }
+  }
+  private openCurrent(url: string) {
+    const g = NAV.find((n) => 'group' in n && n.children.some((c) => url.startsWith(c.path))) as NavGroup | undefined;
+    if (g && !this.isOpen(g)) this.setOpen(g, true);
+  }
+  // Con la sección cerrada, su encabezado muestra los avisos de dentro (pagos por revisar).
+  groupBadge = (g: NavGroup) => (g.children.some((c) => c.path === '/payments') && this.attention.n() > 0 ? { n: this.attention.n(), cls: 'badge-warning' } : null);
   constructor() {
     const router = inject(Router);
-    this.url.set(router.url);
-    router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e: any) => this.url.set(e.urlAfterRedirects));
+    try { this.opened.set(new Set(JSON.parse(localStorage.getItem(OPEN) || '[]'))); } catch { /* sin almacenamiento */ }
+    this.openCurrent(router.url);
+    router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e: any) => this.openCurrent(e.urlAfterRedirects));
     let t: string | null = null;
     try { t = localStorage.getItem(THEME); } catch { /* sin almacenamiento */ }
     document.documentElement.setAttribute('data-theme', t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));

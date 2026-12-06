@@ -1047,4 +1047,9 @@ export const zh: Record<Key, string> = {
   "act.finance_recurring_delete": "删除了固定支出",
   "act.finance_settings": "修改了财务设置",
   "act.finance_rate": "修改了汇率",
+  "nav.g.sales": "客户与销售",
+  "nav.g.money": "财务与报表",
+  "nav.g.catalog": "目录与商店",
+  "nav.g.infra": "基础设施",
+  "nav.g.system": "系统",
 };

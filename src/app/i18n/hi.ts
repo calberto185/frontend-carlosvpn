@@ -1047,4 +1047,9 @@ export const hi: Record<Key, string> = {
   "act.finance_recurring_delete": "आवर्ती खर्च हटाया",
   "act.finance_settings": "वित्त सेटिंग्स बदलीं",
   "act.finance_rate": "विनिमय दरें बदलीं",
+  "nav.g.sales": "ग्राहक और बिक्री",
+  "nav.g.money": "वित्त और रिपोर्ट",
+  "nav.g.catalog": "कैटलॉग और शॉप",
+  "nav.g.infra": "इन्फ्रास्ट्रक्चर",
+  "nav.g.system": "सिस्टम",
 };

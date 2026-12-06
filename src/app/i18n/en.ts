@@ -1047,4 +1047,9 @@ export const en: Record<Key, string> = {
   "act.finance_recurring_delete": "Deleted a recurring expense",
   "act.finance_settings": "Changed the finance settings",
   "act.finance_rate": "Changed the exchange rates",
+  "nav.g.sales": "Clients & sales",
+  "nav.g.money": "Finance & reports",
+  "nav.g.catalog": "Catalog & shop",
+  "nav.g.infra": "Infrastructure",
+  "nav.g.system": "System",
 };
