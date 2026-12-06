@@ -8,6 +8,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', loadComponent: () => import('./pages/catalog').then((m) => m.Catalog) },
       { path: 'plan/:id', loadComponent: () => import('./pages/plan').then((m) => m.PlanDetail) },
       { path: 'carrito', loadComponent: () => import('./pages/cart').then((m) => m.CartPage) },
+      { path: 'legal/:kind', loadComponent: () => import('./pages/legal').then((m) => m.Legal) },
     ],
   },
   { path: '**', redirectTo: '' },
