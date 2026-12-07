@@ -48,8 +48,12 @@ import { I18n, LANGS, LangPicker, TPipe } from '../core/i18n';
                 <p class="text-xs opacity-70">{{ 'act.rules' | t }}</p>
                 <!-- Trampa para robots: invisible para personas -->
                 <input class="hidden" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" [(ngModel)]="f.website" />
-                @if (!recover) { <p class="text-xs opacity-80">{{ 'legal.accept' | t }} <a class="link" routerLink="/legal/terms" target="_blank">{{ 'legal.terms' | t }}</a> · <a class="link" routerLink="/legal/privacy" target="_blank">{{ 'legal.privacy' | t }}</a></p> }
-                <button class="btn btn-primary" [disabled]="busy()">{{ busy() ? '…' : ((recover ? 'su.sendCode' : 'su.create') | t) }}</button>
+                @if (!recover) {
+                  <label class="flex gap-2 items-start text-xs"><input type="checkbox" class="checkbox checkbox-sm checkbox-primary" name="terms" [(ngModel)]="f.terms" required />
+                    <span>{{ 'su.terms' | t }} <a class="link" routerLink="/legal/terms" target="_blank">{{ 'legal.terms' | t }}</a> · <a class="link" routerLink="/legal/privacy" target="_blank">{{ 'legal.privacy' | t }}</a></span></label>
+                  <label class="flex gap-2 items-start text-xs"><input type="checkbox" class="checkbox checkbox-sm" name="marketing" [(ngModel)]="f.marketing" /><span>{{ 'su.marketing' | t }}</span></label>
+                }
+                <button class="btn btn-primary" [disabled]="busy() || (!recover && !f.terms)">{{ busy() ? '…' : ((recover ? 'su.sendCode' : 'su.create') | t) }}</button>
               </form>
             } @else if (s.info().bot_url) {
               <div class="alert text-sm">{{ 'su.unavailable' | t }}</div>
@@ -80,7 +84,7 @@ export class Signup implements OnInit {
   recover = false;
   step = signal<'form' | 'code'>('form'); busy = signal(false); error = signal(''); show = signal(false); sentTo = signal('');
   countries = signal<{ code: string; name: string }[]>([]);
-  f = { name: '', email: '', country: '', lang: '', password: '', password2: '', website: '' };
+  f = { name: '', email: '', country: '', lang: '', password: '', password2: '', website: '', terms: false, marketing: false };
   code = ''; private id = '';
   onlyDigits = (v: string) => String(v || '').replace(/\D/g, '').slice(0, 6);
 
@@ -104,7 +108,7 @@ export class Signup implements OnInit {
     this.busy.set(true);
     try {
       const body = this.recover ? { recover: true, email: this.f.email.trim(), password: this.f.password, website: this.f.website }
-        : { name: this.f.name.trim(), email: this.f.email.trim(), country: this.f.country, lang: this.f.lang, password: this.f.password, website: this.f.website };
+        : { name: this.f.name.trim(), email: this.f.email.trim(), country: this.f.country, lang: this.f.lang, password: this.f.password, website: this.f.website, terms: this.f.terms, marketing: this.f.marketing };
       const r = await this.api.post('/api/portal/signup', body);
       this.id = r.signup; this.sentTo.set(r.sent_to); this.code = ''; this.step.set('code');
     } catch (e) { this.fail(e); } finally { this.busy.set(false); }

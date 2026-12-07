@@ -10,7 +10,7 @@ import { PortalAccess, PortalAccessAuto } from '../shared/portal-access';
 const STAGES = ['lead', 'contactado', 'activo', 'riesgo', 'inactivo'];
 const STATES = ['pendiente', 'activo', 'suspendido', 'bloqueado'];
 const SOURCES = ['telegram', 'whatsapp', 'web', 'referido', 'directo', 'otro'];
-const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', country: '', lang: '', tags: '', pipeline_stage: 'lead', source: '', state: 'pendiente' });
+const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', country: '', lang: '', tags: '', pipeline_stage: 'lead', source: '', state: 'pendiente', preferred_channel: '', main_device: '', timezone: '', terms_accepted: false, terms_at: null, terms_via: '', marketing: true, marketing_at: null, marketing_via: '', doc_type: '', doc_number: '', legal_name: '', address: '' });
 
 @Component({
   selector: 'app-clients',
@@ -57,7 +57,34 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
           <label class="form-control"><span class="label-text">{{ 'clients.stage' | t }}</span><select class="select select-bordered" [(ngModel)]="form.pipeline_stage" [disabled]="!canEdit()">@for (s of stages; track s) { <option [value]="s">{{ 'stage.' + s | t }}</option> }</select></label>
           <label class="form-control"><span class="label-text">{{ 'clients.state' | t }}</span><select class="select select-bordered" [(ngModel)]="form.state" [disabled]="!canEdit()">@for (s of states; track s) { <option [value]="s">{{ 'cstate.' + s | t }}</option> }</select></label>
           <label class="form-control sm:col-span-2"><span class="label-text">{{ 'common.tags' | t }} ({{ 'clients.tagsHint' | t }})</span><input class="input input-bordered" [(ngModel)]="form.tags" [disabled]="!canEdit()" /></label>
+          <label class="form-control"><span class="label-text">💬 {{ 'cx.channel' | t }}</span>
+            <select class="select select-bordered" [(ngModel)]="form.preferred_channel" [disabled]="!canEdit()"><option value="">—</option>@for (c of channels; track c) { <option [value]="c">{{ 'cx.ch.' + c | t }}</option> }</select></label>
+          <label class="form-control"><span class="label-text">📱 {{ 'cx.device' | t }}</span>
+            <select class="select select-bordered" [(ngModel)]="form.main_device" [disabled]="!canEdit()"><option value="">—</option>@for (d of devices; track d) { <option [value]="d">{{ 'cx.dev.' + d | t }}</option> }</select></label>
+          <label class="form-control sm:col-span-2"><span class="label-text">🕒 {{ 'cx.tz' | t }}</span>
+            <input class="input input-bordered" list="tz-list" [placeholder]="'cx.tzPh' | t" [(ngModel)]="form.timezone" [disabled]="!canEdit()" />
+            <datalist id="tz-list">@for (z of zones; track z) { <option [value]="z"></option> }</datalist></label>
         </div>
+
+        <div class="mt-4 p-3 rounded-box bg-base-200 space-y-2">
+          <div class="font-semibold text-sm">✅ {{ 'cx.consents' | t }}</div>
+          <label class="flex gap-2 items-center text-sm cursor-pointer"><input type="checkbox" class="checkbox checkbox-sm checkbox-primary" [(ngModel)]="form.terms_accepted" [disabled]="!canEdit()" />
+            <span>{{ 'cx.terms' | t }} @if (form.terms_at) { <span class="opacity-60 text-xs">({{ i18n.date(form.terms_at) }}@if (form.terms_via) { · {{ form.terms_via }} })</span> }</span></label>
+          <label class="flex gap-2 items-center text-sm cursor-pointer"><input type="checkbox" class="checkbox checkbox-sm" [(ngModel)]="form.marketing" [disabled]="!canEdit()" />
+            <span>{{ 'cx.marketing' | t }} @if (form.marketing_at) { <span class="opacity-60 text-xs">({{ i18n.date(form.marketing_at) }}@if (form.marketing_via) { · {{ form.marketing_via }} })</span> }</span></label>
+        </div>
+
+        <details class="mt-3 p-3 rounded-box bg-base-200" [open]="!!form.doc_type">
+          <summary class="cursor-pointer font-semibold text-sm">🧾 {{ 'cx.billing' | t }}</summary>
+          <p class="text-xs opacity-70 mt-1">{{ 'cx.billingHint' | t }}</p>
+          <div class="grid gap-3 sm:grid-cols-2 mt-2">
+            <label class="form-control"><span class="label-text">{{ 'cx.docType' | t }}</span>
+              <select class="select select-bordered select-sm" [(ngModel)]="form.doc_type" [disabled]="!canEdit()"><option value="">—</option>@for (d of docTypes; track d) { <option [value]="d">{{ 'cx.doc.' + d | t }}</option> }</select></label>
+            <label class="form-control"><span class="label-text">{{ 'cx.docNumber' | t }}</span><input class="input input-bordered input-sm font-mono" maxlength="15" [(ngModel)]="form.doc_number" [disabled]="!canEdit() || !form.doc_type" /></label>
+            <label class="form-control sm:col-span-2"><span class="label-text">{{ 'cx.legalName' | t }}</span><input class="input input-bordered input-sm" maxlength="150" [(ngModel)]="form.legal_name" [disabled]="!canEdit() || !form.doc_type" /></label>
+            <label class="form-control sm:col-span-2"><span class="label-text">{{ 'cx.address' | t }}</span><input class="input input-bordered input-sm" maxlength="200" [(ngModel)]="form.address" [disabled]="!canEdit() || !form.doc_type" /></label>
+          </div>
+        </details>
         @if (!id() && auth.can('clients', 'update')) {
           <label class="flex gap-3 items-start mt-4 p-3 rounded-box bg-base-200 cursor-pointer">
             <input type="checkbox" class="checkbox checkbox-primary checkbox-sm mt-0.5" [(ngModel)]="createAccess" />
@@ -96,6 +123,8 @@ export class Clients implements OnInit {
   }
   // Al hacer clic en un cliente se abre su ficha completa (perfil, suscripciones, pagos, chat, actividad, notas).
   detail(id: string) { this.router.navigate(['/clients', id]); }
+  channels = ['telegram', 'whatsapp', 'email']; devices = ['ios', 'android', 'windows', 'macos', 'linux', 'androidtv', 'appletv', 'other']; docTypes = ['DNI', 'RUC', 'CE', 'PAS'];
+  zones: string[] = (() => { try { return (Intl as any).supportedValuesOf('timeZone'); } catch { return ['America/Lima', 'Europe/Moscow', 'Asia/Novosibirsk', 'Asia/Vladivostok']; } })();
   async load() {
     const r = await this.act.run(() => this.api.get('/api/clients', { q: this.q, stage: this.stage, state: this.state }));
     if (r) this.list.set(r.clients);
@@ -110,13 +139,21 @@ export class Clients implements OnInit {
     this.modal.set(true);
   }
   private fill(c: any) {
-    this.form = { name: c.name, email: c.email || '', whatsapp: c.whatsapp || '', telegram_id: c.telegram_id ?? '', country: c.country || '', lang: c.lang || '', tags: (c.tags || []).join(', '), pipeline_stage: c.pipeline_stage, source: c.source || '', state: c.state };
+    const b = c.billing || {};
+    this.form = { name: c.name, email: c.email || '', whatsapp: c.whatsapp || '', telegram_id: c.telegram_id ?? '', country: c.country || '', lang: c.lang || '', tags: (c.tags || []).join(', '), pipeline_stage: c.pipeline_stage, source: c.source || '', state: c.state,
+      preferred_channel: c.preferred_channel || '', main_device: c.main_device || '', timezone: c.timezone || '',
+      terms_accepted: !!c.terms_accepted_at, terms_at: c.terms_accepted_at || null, terms_via: c.terms_via || '',
+      marketing: !c.marketing_opt_out, marketing_at: c.marketing_opt_out_at || null, marketing_via: c.marketing_opt_out_via || '',
+      doc_type: b.doc_type || '', doc_number: b.doc_number || '', legal_name: b.legal_name || '', address: b.address || '' };
     this.notes.set(c.notes || []);
   }
   close() { this.modal.set(false); }
   private body() {
     const f = this.form;
-    return { ...f, name: f.name.trim(), telegram_id: String(f.telegram_id).trim() === '' ? null : f.telegram_id, tags: String(f.tags).split(',').map((x: string) => x.trim()).filter(Boolean) };
+    const { terms_at, terms_via, marketing_at, marketing_via, doc_type, doc_number, legal_name, address, ...rest } = f;
+    return { ...rest, name: f.name.trim(), telegram_id: String(f.telegram_id).trim() === '' ? null : f.telegram_id, tags: String(f.tags).split(',').map((x: string) => x.trim()).filter(Boolean),
+      timezone: String(f.timezone || '').trim(), terms_accepted: !!f.terms_accepted, marketing: !!f.marketing,
+      billing: doc_type ? { doc_type, doc_number: String(doc_number || '').trim(), legal_name: String(legal_name || '').trim(), address: String(address || '').trim() } : null };
   }
   async save() {
     const creating = !this.id();
