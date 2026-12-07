@@ -71,7 +71,8 @@ const THEME = 'cvpn_theme';
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
           </label>
           <span class="badge badge-primary badge-outline">{{ auth.user()?.role }}</span>
-          <span class="text-sm opacity-70 hidden sm:inline ms-2">{{ auth.user()?.email }}</span>
+          <a class="text-sm opacity-70 hidden sm:inline ms-2 link link-hover" routerLink="/account" [title]="'account.title' | t">{{ auth.user()?.email }} @if (!auth.user()?.mfa_enabled) { <span class="badge badge-warning badge-xs" [title]="'mfa.off' | t">2FA</span> }</a>
+          <a class="btn btn-ghost btn-sm btn-circle sm:hidden" routerLink="/account" aria-label="account">👤</a>
           <div class="ms-auto flex items-center gap-2">
             <button class="btn btn-ghost btn-sm btn-circle" (click)="toggleTheme()" aria-label="Theme">☾</button>
             <select class="select select-bordered select-sm" [value]="i18n.lang()" (change)="auth.setLanguage($any($event.target).value)" [attr.aria-label]="'common.language' | t">

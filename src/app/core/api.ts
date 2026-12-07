@@ -11,7 +11,7 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   const r = req.clone({ setHeaders: { 'X-Requested-With': 'carlosvpn' }, withCredentials: true });
   return next(r).pipe(tap({
     error: (e: HttpErrorResponse) => {
-      if (e.status === 401 && !req.url.startsWith('/api/auth/login') && !router.url.startsWith('/login')) router.navigateByUrl('/login');
+      if (e.status === 401 && !req.url.startsWith('/api/auth/login') && !router.url.startsWith('/login') && !router.url.startsWith('/reset')) router.navigateByUrl('/login');
     },
   }));
 };

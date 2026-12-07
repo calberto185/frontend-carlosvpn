@@ -41,6 +41,20 @@ import { I18n, LangPicker, TPipe } from '../core/i18n';
               <div class="divider text-xs my-0">{{ 'login.noAccount' | t }}</div>
               <a class="btn btn-outline btn-sm" routerLink="/registro" [queryParams]="next() !== '/' ? { next: next() } : {}">{{ 'login.signup' | t }}</a>
             } @else if (s.info().bot_url) { <a class="btn btn-outline btn-sm" [href]="s.info().bot_url" target="_blank" rel="noopener">{{ 'login.openBot' | t }}</a> }
+          } @else if (step() === 'mfa') {
+            <form class="grid gap-3" (ngSubmit)="verifyMfa()">
+              <div class="text-center text-4xl">🔐</div>
+              <p class="text-sm">{{ (recovery() ? 'mfa.recoveryAsk' : 'mfa.codeAsk') | t }}</p>
+              @if (recovery()) {
+                <input class="input input-bordered text-center text-lg tracking-widest mono" name="rcode" autocomplete="off" maxlength="9" placeholder="xxxx-xxxx" required [(ngModel)]="code" />
+              } @else {
+                <input class="input input-bordered text-center text-2xl tracking-[0.5em] mono" name="mcode" inputmode="numeric" autocomplete="one-time-code"
+                       maxlength="6" pattern="[0-9]{6}" placeholder="000000" required [(ngModel)]="code" (ngModelChange)="code = onlyDigits($event)" />
+              }
+              <button class="btn btn-primary" [disabled]="busy() || (!recovery() && code.length !== 6)">{{ busy() ? '…' : ('login.verify' | t) }}</button>
+              <button type="button" class="btn btn-link btn-sm" (click)="recovery.set(!recovery()); code = ''">{{ (recovery() ? 'mfa.useApp' : 'mfa.useRecovery') | t }}</button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="back()">{{ 'login.back' | t }}</button>
+            </form>
           } @else {
             <form class="grid gap-3" (ngSubmit)="verify()">
               <p class="text-sm">{{ 'login.codeSent' | t }} <b>{{ sentTo() }}</b>. {{ 'login.codeTtl' | t }}</p>
@@ -58,7 +72,7 @@ import { I18n, LangPicker, TPipe } from '../core/i18n';
 export class Login implements OnInit, OnDestroy {
   private api = inject(Api); private router = inject(Router); private i18n = inject(I18n);
   s = inject(Session);
-  step = signal<'pw' | 'code'>('pw'); busy = signal(false); error = signal(''); show = signal(false); sentTo = signal('');
+  step = signal<'pw' | 'code' | 'mfa'>('pw'); recovery = signal(false); private ticket = ''; busy = signal(false); error = signal(''); show = signal(false); sentTo = signal('');
   login = ''; password = ''; code = ''; private challenge = '';
   onlyDigits = (v: string) => String(v || '').replace(/\D/g, '').slice(0, 6);
 
@@ -70,6 +84,7 @@ export class Login implements OnInit, OnDestroy {
     if (x?.code === 'locked') { const t = x.body?.until ? new Date(x.body.until).toLocaleTimeString(this.i18n.lang(), { hour: '2-digit', minute: '2-digit' }) : ''; this.error.set(this.i18n.t('login.locked').replace('{time}', t)); return; }
     if (x?.code === 'bad_code') { this.error.set(this.i18n.t('login.badCode').replace('{n}', String(x.body?.left ?? 0))); return; }
     this.error.set(this.i18n.t(map[x?.code] || 'common.error'));
+    if (x?.code === 'ticket_expired') { this.back(); this.error.set(this.i18n.t('mfa.expired')); return; }
     if (x?.code === 'code_expired') this.back();
   }
   async submit() {
@@ -77,6 +92,7 @@ export class Login implements OnInit, OnDestroy {
     try {
       const r = await this.api.post('/api/portal/login', { login: this.login.trim(), password: this.password });
       if (r.ok) return this.done();
+      if (r.mfa) { this.ticket = r.ticket; this.code = ''; this.recovery.set(false); this.step.set('mfa'); return; } // verificación en dos pasos
       this.challenge = r.challenge; this.sentTo.set(r.sent_to); this.code = ''; this.step.set('code');
     } catch (e) { this.fail(e); } finally { this.busy.set(false); }
   }
@@ -85,7 +101,12 @@ export class Login implements OnInit, OnDestroy {
     try { await this.api.post('/api/portal/verify', { challenge: this.challenge, code: this.code }); await this.done(); }
     catch (e) { this.fail(e); } finally { this.busy.set(false); }
   }
-  back() { this.step.set('pw'); this.code = ''; this.challenge = ''; }
+  async verifyMfa() {
+    this.busy.set(true); this.error.set('');
+    try { await this.api.post('/api/portal/login/mfa', { ticket: this.ticket, code: this.code.trim() }); this.ticket = ''; await this.done(); }
+    catch (e) { this.code = ''; this.fail(e); } finally { this.busy.set(false); }
+  }
+  back() { this.step.set('pw'); this.code = ''; this.challenge = ''; this.ticket = ''; }
   next = () => safeNext(this.route.snapshot.queryParamMap.get('next'));
   private route = inject(ActivatedRoute);
   private async done() { this.password = ''; await this.s.load(); this.router.navigateByUrl(this.s.me()?.must_change ? '/clave' : this.next()); }

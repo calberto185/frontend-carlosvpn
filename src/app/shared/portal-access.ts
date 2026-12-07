@@ -56,6 +56,7 @@ export interface PortalAccessAuto { mode: Mode; channels: Ch[] }
             @if (canEdit && i.enabled) {
               <button class="btn btn-ghost btn-sm" (click)="logoutAll()">{{ 'pa.logoutAll' | t }}</button>
               @if (i.locked_until) { <button class="btn btn-ghost btn-sm" (click)="unlock()">{{ 'pa.unlock' | t }}</button> }
+              @if (i.mfa) { <button class="btn btn-ghost btn-sm" [title]="'mfa.resetHelp' | t" (click)="resetMfa()">🔐 {{ 'mfa.reset' | t }}</button> }
               <button class="btn btn-ghost btn-sm text-error" (click)="disable()">{{ 'pa.disable' | t }}</button>
             }
             <span class="grow"></span>
@@ -149,6 +150,7 @@ export class PortalAccess implements OnInit, OnDestroy {
   done() { this.closed.emit(); }
   private async reload() { const i = await this.act.run(() => this.api.get(`/api/clients/${this.clientId()}/portal`)); if (i) this.info.set(i); this.changed.emit(); }
   async logoutAll() { if (await this.act.run(() => this.api.post(`/api/clients/${this.clientId()}/portal/logout-all`), 'pa.loggedOut')) this.reload(); }
+  async resetMfa() { if (!confirm(this.i18n.t('mfa.resetConfirm'))) return; if (await this.act.run(() => this.api.delete(`/api/clients/${this.clientId()}/portal/mfa`), 'common.saved')) this.reload(); }
   async unlock() { if (await this.act.run(() => this.api.post(`/api/clients/${this.clientId()}/portal/unlock`), 'pa.unlocked')) this.reload(); }
   async disable() {
     if (!confirm(this.i18n.t('pa.disableAsk'))) return;

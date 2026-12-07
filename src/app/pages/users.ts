@@ -13,11 +13,14 @@ import { I18n, LANGS, TPipe } from '../i18n/i18n';
       @if (auth.isAdmin()) { <button class="btn btn-primary btn-sm" (click)="open()">+ {{ 'users.new' | t }}</button> }</div>
     <div class="overflow-x-auto bg-base-100 rounded-box shadow">
       <table class="table">
-        <thead><tr><th>{{ 'common.email' | t }}</th><th>{{ 'users.role' | t }}</th><th>{{ 'common.status' | t }}</th><th>{{ 'common.language' | t }}</th></tr></thead>
+        <thead><tr><th>{{ 'common.email' | t }}</th><th>{{ 'users.role' | t }}</th><th>{{ 'common.status' | t }}</th><th>{{ 'common.language' | t }}</th><th>2FA</th></tr></thead>
         <tbody>@for (u of list(); track u.id) {
           <tr><td>{{ u.email }}<div class="text-xs opacity-60">{{ u.name }}</div></td><td><span class="badge badge-outline">{{ u.role }}</span></td>
-            <td><span class="badge" [class]="u.status === 'active' ? 'badge-success' : 'badge-ghost'">{{ u.status }}</span></td><td>{{ u.language || '—' }}</td></tr>
-        } @empty { <tr><td colspan="4" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }</tbody>
+            <td><span class="badge" [class]="u.status === 'active' ? 'badge-success' : 'badge-ghost'">{{ u.status }}</span></td><td>{{ u.language || '—' }}</td>
+            <td>@if (u.mfa_enabled) { <span class="badge badge-success badge-sm">🔐</span>
+                @if (auth.isAdmin() && u.id !== auth.user()?.id) { <button class="btn btn-ghost btn-xs text-error" [title]="'mfa.resetHelp' | t" (click)="resetMfa(u)">{{ 'mfa.reset' | t }}</button> }
+              } @else { <span class="opacity-40">—</span> }</td></tr>
+        } @empty { <tr><td colspan="5" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }</tbody>
       </table>
     </div>
 
@@ -60,4 +63,9 @@ export class Users implements OnInit {
     if (r) { this.temp.set(r.temporary_password); this.load(); }
   }
   done() { this.temp.set(''); this.modal.set(false); }
+  // Perdió el teléfono y los códigos de recuperación: se le quita el 2FA y se cierran sus sesiones.
+  async resetMfa(u: any) {
+    if (!confirm(`${this.i18n.t('mfa.resetConfirm')} ${u.email}`)) return;
+    if (await this.act.run(() => this.api.post(`/api/users/${u.id}/mfa-reset`), 'common.saved')) this.load();
+  }
 }
