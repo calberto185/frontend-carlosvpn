@@ -19,7 +19,7 @@ const NAV = [
     <div class="min-h-screen bg-base-200 pb-20 md:pb-6">
       <header class="navbar bg-[#3b2f7a] text-white sticky top-0 z-30 shadow">
         <div class="max-w-3xl w-full mx-auto flex items-center gap-2 px-2">
-          <span class="font-bold text-lg grow truncate">🛡 {{ s.me()?.brand || ('app.title' | t) }}</span>
+          <span class="font-bold text-lg grow truncate flex items-center gap-2">@if (s.info().logo_url) { <img [src]="s.info().logo_url" alt="" class="h-7 max-w-10 object-contain" /> } @else { 🛡 } {{ s.me()?.brand || s.info().brand || ('app.title' | t) }}</span>
           <nav class="hidden md:flex gap-1">
             @for (n of nav; track n.path) { <a class="btn btn-ghost btn-sm text-white" [routerLink]="n.path" routerLinkActive="bg-white/20" [routerLinkActiveOptions]="{ exact: !!n.exact }">{{ n.icon }} {{ n.label | t }}</a> }
           </nav>
@@ -42,6 +42,6 @@ const NAV = [
 export class Shell implements OnInit, OnDestroy {
   s = inject(Session); private rt = inject(Rt);
   nav = NAV;
-  ngOnInit() { this.rt.start(); }
+  ngOnInit() { this.rt.start(); if (!this.s.info().brand) this.s.loadInfo(); }
   ngOnDestroy() { this.rt.stop(); }
 }

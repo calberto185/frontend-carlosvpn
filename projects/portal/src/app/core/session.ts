@@ -8,8 +8,20 @@ import { I18n } from './i18n';
 export class Session {
   private api = inject(Api); private router = inject(Router); private i18n = inject(I18n);
   me = signal<any>(null);
-  info = signal<{ brand: string; support_url: string; bot_url: string; signup?: { email: boolean; telegram: boolean } }>({ brand: '', support_url: '', bot_url: '' });
-  async loadInfo() { try { this.info.set(await this.api.get('/api/portal/info')); } catch { /* opcional */ } }
+  info = signal<{ brand: string; slogan?: string; logo_url?: string | null; favicon_url?: string | null; support_url: string; bot_url: string; signup?: { email: boolean; telegram: boolean } }>({ brand: '', support_url: '', bot_url: '' });
+  async loadInfo() {
+    try {
+      const i: any = await this.api.get('/api/portal/info');
+      this.info.set(i);
+      // Marca del proyecto (panel → Marca): título de la pestaña e ícono web.
+      if (i.brand) document.title = i.brand;
+      if (i.favicon_url) {
+        let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+        if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link); }
+        link.href = i.favicon_url; link.removeAttribute('type');
+      }
+    } catch { /* opcional */ }
+  }
   async load(): Promise<boolean> {
     try { const m = await this.api.get('/api/portal/me'); this.me.set(m); this.i18n.adopt(m.client.lang); return true; }
     catch { this.me.set(null); return false; }
