@@ -98,7 +98,7 @@ export const en: Record<Key, string> = {
   'meth.qr': 'QR code URL (https)',
   'meth.sort': 'Order',
   'meth.notReady': 'Key missing on the server',
-  'meth.gatewayHint': 'This gateway’s keys are set in the server’s .env, never from the browser.',
+  'meth.gatewayHint': "This gateway's keys go in Catalog → ⚡ Payment gateways (stored encrypted). Here you only set name, countries and instructions; payment confirms itself.",
   'mt.bank_transfer': 'Bank transfer',
   'mt.card': 'Card',
   'mt.mobile_wallet': 'Mobile wallet (Yape, Plin, bKash…)',

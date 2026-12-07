@@ -98,7 +98,7 @@ export const hi: Record<Key, string> = {
   'meth.qr': 'QR कोड URL (https)',
   'meth.sort': 'क्रम',
   'meth.notReady': 'सर्वर पर कुंजी नहीं है',
-  'meth.gatewayHint': 'इस गेटवे की कुंजियाँ सर्वर के .env में सेट होती हैं, ब्राउज़र से कभी नहीं।',
+  'meth.gatewayHint': 'इस गेटवे की कुंजियाँ कैटलॉग → ⚡ पेमेंट गेटवे में डालें (एन्क्रिप्ट रहती हैं)। यहाँ केवल नाम, देश और निर्देश; भुगतान अपने-आप पुष्ट होता है।',
   'mt.bank_transfer': 'बैंक ट्रांसफर',
   'mt.card': 'कार्ड',
   'mt.mobile_wallet': 'मोबाइल वॉलेट (Yape, Plin, bKash…)',

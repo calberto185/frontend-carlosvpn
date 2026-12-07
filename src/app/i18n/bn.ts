@@ -98,7 +98,7 @@ export const bn: Record<Key, string> = {
   'meth.qr': 'QR কোড URL (https)',
   'meth.sort': 'ক্রম',
   'meth.notReady': 'সার্ভারে কী নেই',
-  'meth.gatewayHint': 'এই গেটওয়ের কী সার্ভারের .env-এ সেট হয়, ব্রাউজার থেকে কখনও নয়।',
+  'meth.gatewayHint': 'এই গেটওয়ের কী ক্যাটালগ → ⚡ পেমেন্ট গেটওয়ে-তে দিন (এনক্রিপ্ট করে রাখা হয়)। এখানে শুধু নাম, দেশ ও নির্দেশনা; পেমেন্ট নিজে নিশ্চিত হয়।',
   'mt.bank_transfer': 'ব্যাংক ট্রান্সফার',
   'mt.card': 'কার্ড',
   'mt.mobile_wallet': 'মোবাইল ওয়ালেট (Yape, Plin, bKash…)',

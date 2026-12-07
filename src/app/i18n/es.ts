@@ -99,7 +99,7 @@ export const es = {
   'meth.qr': 'URL del código QR (https)',
   'meth.sort': 'Orden',
   'meth.notReady': 'Falta la clave en el servidor',
-  'meth.gatewayHint': 'Las claves de esta pasarela se configuran en el .env del servidor, nunca desde el navegador.',
+  'meth.gatewayHint': 'Las claves de esta pasarela se ponen en Catálogo → ⚡ Pasarelas de pago (se guardan cifradas). Aquí solo eliges nombre, países e instrucciones; el pago se confirma solo.',
   'mt.bank_transfer': 'Transferencia bancaria',
   'mt.card': 'Tarjeta',
   'mt.mobile_wallet': 'Billetera móvil (Yape, Plin, bKash…)',
