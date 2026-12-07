@@ -10,7 +10,7 @@ import { I18n, LangPicker, TPipe } from '../core/i18n';
   selector: 'p-login',
   imports: [FormsModule, TPipe, LangPicker, RouterLink],
   template: `
-    <div class="min-h-screen flex flex-col items-center justify-center p-4 bg-gradient-to-br from-[#2a2060] via-[#3b2f7a] to-[#5a4bb0]">
+    <div class="min-h-screen flex flex-col items-center justify-center p-4 hero-bg">
       <div class="w-full max-w-sm">
         <div class="flex justify-end mb-2"><p-lang class="text-white" /></div>
         <div class="card bg-base-100 shadow-2xl"><div class="card-body gap-3">
@@ -109,5 +109,5 @@ export class Login implements OnInit, OnDestroy {
   back() { this.step.set('pw'); this.code = ''; this.challenge = ''; this.ticket = ''; }
   next = () => safeNext(this.route.snapshot.queryParamMap.get('next'));
   private route = inject(ActivatedRoute);
-  private async done() { this.password = ''; await this.s.load(); this.router.navigateByUrl(this.s.me()?.must_change ? '/clave' : this.next()); }
+  private async done() { this.password = ''; try { sessionStorage.removeItem('cvpn_mfa_snooze'); /* al entrar, vuelve el aviso de 2FA */ } catch { /* */ } await this.s.load(); this.router.navigateByUrl(this.s.me()?.must_change ? '/clave' : this.next()); }
 }

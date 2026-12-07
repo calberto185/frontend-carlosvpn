@@ -16,6 +16,8 @@ export class Auth {
   readonly perms = signal<Perms>({});
   readonly isAdmin = computed(() => this.user()?.role === 'admin');
   private loaded: Promise<boolean> | null = null;
+  private fresh = false; // inicio de sesión recién hecho (no una recarga)
+  setMfa(on: boolean) { const u = this.user(); if (u) this.user.set({ ...u, mfa_enabled: on }); }
 
   /** Carga la sesión una sola vez; devuelve si hay un usuario con acceso al panel. */
   ensure(): Promise<boolean> {
@@ -28,6 +30,7 @@ export class Auth {
   }
   private async setUser(user: User) {
     this.user.set(user);
+    if (this.fresh) { this.fresh = false; try { sessionStorage.removeItem('cvpn_mfa_snooze'); } catch { /* */ } }
     if (user.language) this.i18n.set(user.language, false);
     if (user.role === 'admin') { this.perms.set({}); return; }
     try { const { role } = await this.api.get<{ role: { routePermissions: Perms } }>(`/api/roles/${encodeURIComponent(user.role)}`); this.perms.set(role.routePermissions || {}); }
@@ -38,13 +41,13 @@ export class Auth {
   async login(email: string, password: string): Promise<string | null> {
     const r = await this.api.post<{ user?: User; mfa_required?: boolean; ticket?: string }>('/api/auth/login', { email, password });
     if (r.mfa_required && r.ticket) return r.ticket;
-    this.loaded = Promise.resolve(true);
+    this.loaded = Promise.resolve(true); this.fresh = true;
     await this.setUser(r.user!);
     return null;
   }
   async loginCode(ticket: string, code: string) {
     const r = await this.api.post<{ user: User }>('/api/auth/login/mfa', { ticket, code });
-    this.loaded = Promise.resolve(true);
+    this.loaded = Promise.resolve(true); this.fresh = true;
     await this.setUser(r.user);
   }
   async logout() {

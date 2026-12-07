@@ -8,5 +8,7 @@
   /* Fuentes de respaldo para los 7 idiomas (árabe, hindi, bengalí, chino) */
   html { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic", "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans SC", sans-serif; }
 }
+/* Fondo de la cabecera y de las pantallas de entrada; el tema del panel (Tienda → Apariencia) lo reemplaza al cargar. */
+.hero-bg { background: linear-gradient(135deg, #2a2060 0%, #5a4bb0 100%); }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }

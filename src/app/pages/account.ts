@@ -42,7 +42,7 @@ import { I18n, TPipe } from '../i18n/i18n';
             <div class="flex flex-wrap gap-2">
               <button class="btn btn-xs" (click)="act.copy(codes().join('\\n'))">📋 {{ 'common.copy' | t }}</button>
               <button class="btn btn-xs" (click)="download()">⬇️ {{ 'mfa.download' | t }}</button>
-              <button class="btn btn-xs btn-primary" (click)="codes.set([])">{{ 'mfa.savedCodes' | t }}</button>
+              <button class="btn btn-xs btn-primary" (click)="closeCodes()">{{ 'mfa.savedCodes' | t }}</button>
             </div>
           </div>
         } @else if (!st()?.enabled && !setup()) {
@@ -99,7 +99,7 @@ export class Account implements OnInit {
   }
   async start() { const r: any = await this.act.run(() => this.api.post('/api/auth/mfa/setup')); if (r) { this.setup.set(r); this.code = ''; } }
   async confirm() {
-    try { const r: any = await this.api.post('/api/auth/mfa/enable', { code: this.code.trim() }); this.setup.set(null); this.codes.set(r.recovery_codes); await this.load(); }
+    try { const r: any = await this.api.post('/api/auth/mfa/enable', { code: this.code.trim() }); this.setup.set(null); this.codes.set(r.recovery_codes); this.auth.setMfa(true); await this.load(); }
     catch (e: any) { this.act.run(async () => { throw new Error(this.i18n.t(e.body?.error === 'mfa_expired' ? 'mfa.expired' : 'mfa.badCode')); }); this.code = ''; }
   }
   async manage(what: 'disable' | 'recovery') {
@@ -107,13 +107,14 @@ export class Account implements OnInit {
     try {
       const r: any = await this.api.post(`/api/auth/mfa/${what}`, { password: this.mpw, code: this.mcode.trim() });
       this.mpw = this.mcode = '';
-      if (what === 'recovery') this.codes.set(r.recovery_codes); else this.act.run(async () => 0, 'mfa.disabled');
+      if (what === 'recovery') this.codes.set(r.recovery_codes); else { this.auth.setMfa(false); this.act.run(async () => 0, 'mfa.disabled'); }
       await this.load();
     } catch (e: any) {
       const k = e.body?.error === 'invalid_password' ? 'account.badCurrent' : e.body?.error === 'bad_code' ? 'mfa.badCode' : '';
       this.act.run(async () => { throw new Error(k ? this.i18n.t(k) : e.message); });
     }
   }
+  closeCodes() { if (confirm(this.i18n.t('mfa.savedConfirm'))) this.codes.set([]); }
   download() {
     const blob = new Blob([`${this.i18n.t('mfa.title')} — ${this.auth.user()?.email}\n\n${this.codes().join('\n')}\n`], { type: 'text/plain' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'codigos-recuperacion.txt'; a.click(); URL.revokeObjectURL(a.href);
