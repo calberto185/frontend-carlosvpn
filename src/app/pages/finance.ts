@@ -123,7 +123,8 @@ const day = (d: Date) => new Date(d.getTime() - 5 * 3600e3).toISOString().slice(
                 <td class="whitespace-nowrap">{{ r.account || '—' }}@if (r.to_account) { → {{ r.to_account }} }</td>
                 <td class="text-right font-mono whitespace-nowrap" [class.text-success]="r.type === 'income'" [class.text-error]="r.type === 'expense' || r.type === 'refund'">{{ sign(r) }}{{ fmt(r.amount, r.currency) }}@if (r.fee) { <div class="text-xs opacity-60">−{{ fmt(r.fee, r.currency) }} {{ 'fin.fee' | t }}</div> }</td>
                 <td class="text-right font-mono whitespace-nowrap">{{ r.base == null ? '?' : num(r.base) }}</td>
-                <td class="whitespace-nowrap">@if (r.has_file) { 📎 }@if (r.kind === 'sale') { <span class="badge badge-ghost badge-xs">{{ 'fin.auto' | t }}</span> }@if (r.recurring_id) { 🔁 }</td>
+                <td class="whitespace-nowrap">@if (r.has_file) { 📎 }@if (r.kind === 'sale') { <span class="badge badge-ghost badge-xs">{{ 'fin.auto' | t }}</span> }@if (r.recurring_id) { 🔁 }
+                  @if (r.kind === 'sale' || r.kind === 'entry') { <a class="btn btn-ghost btn-xs" [href]="'/api/receipts/' + (r.kind === 'sale' ? 'payment' : 'entry') + '/' + r.id + '/pdf'" [title]="'rcpt.download' | t" (click)="$event.stopPropagation()">📄</a> }</td>
               </tr>
             } @empty { <tr><td colspan="8" class="text-center opacity-60 py-6">{{ 'fin.none' | t }}</td></tr> }
           </tbody>

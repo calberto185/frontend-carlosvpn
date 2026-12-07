@@ -72,6 +72,7 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
           @if (p.paid_at) { <dt class="opacity-60">{{ 'pay.paidAt' | t }}</dt><dd>{{ i18n.date(p.paid_at) }} · {{ p.confirmed_by }}</dd> }
           @if (p.reject_reason) { <dt class="opacity-60">{{ 'pay.reason' | t }}</dt><dd>{{ p.reject_reason }}</dd> }
           @if (p.state === 'paid') {
+            <dt class="opacity-60">{{ 'rcpt.title' | t }}</dt><dd><a class="btn btn-xs btn-primary" [href]="'/api/receipts/payment/' + p.id + '/pdf'">📄 {{ 'rcpt.download' | t }}</a></dd>
             <dt class="opacity-60">{{ 'pay.fulfillment' | t }}</dt><dd><span class="badge" [class]="fbadge(p.fulfillment)">{{ 'ful.' + p.fulfillment | t }}</span></dd>
             @if (p.fulfillment_error) { <dt class="opacity-60">{{ 'pay.fulfillError' | t }}</dt><dd class="text-error text-xs break-words">{{ p.fulfillment_error }}</dd> }
           }

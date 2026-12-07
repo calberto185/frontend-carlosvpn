@@ -10,10 +10,10 @@ export const portalInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   if (!req.url.startsWith('/api/portal/')) return next(req);
   const r = req.clone({ setHeaders: { 'X-Requested-With': 'carlosvpn-portal' }, withCredentials: true });
-  const open = ['/api/portal/login', '/api/portal/verify', '/api/portal/setup', '/api/portal/info', '/api/portal/signup', '/api/portal/countries', '/api/portal/apps'];
+  const open = ['/api/portal/login', '/api/portal/verify', '/api/portal/setup', '/api/portal/info', '/api/portal/signup', '/api/portal/countries', '/api/portal/apps', '/api/portal/receipts'];
   return next(r).pipe(tap({
     error: (e: HttpErrorResponse) => {
-      const pub = ['/entrar', '/activar', '/registro', '/recuperar', '/apps'].some((p) => router.url.startsWith(p));
+      const pub = ['/entrar', '/activar', '/registro', '/recuperar', '/apps', '/verificar'].some((p) => router.url.startsWith(p));
       if (e.status === 401 && !open.some((p) => req.url.startsWith(p)) && !pub) router.navigateByUrl('/entrar');
       if (e.status === 403 && e.error?.error === 'must_change_password' && !router.url.startsWith('/clave')) router.navigateByUrl('/clave');
     },

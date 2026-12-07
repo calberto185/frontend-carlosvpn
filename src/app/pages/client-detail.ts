@@ -1,3 +1,4 @@
+import { UsageChart } from '../shared/usage-chart';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -17,7 +18,7 @@ const ONLINE_MS = 3 * 60000;
 // Ficha 360° del cliente: perfil, suscripciones con datos en vivo, pagos, chat (Telegram), actividad y notas.
 @Component({
   selector: 'app-client-detail',
-  imports: [FormsModule, RouterLink, TPipe, ClientChat, PortalAccess],
+  imports: [FormsModule, RouterLink, TPipe, ClientChat, PortalAccess, UsageChart],
   template: `
     <a routerLink="/clients" class="btn btn-ghost btn-sm mb-2">{{ 'cd.back' | t }}</a>
     @if (d(); as d) {
@@ -88,6 +89,7 @@ const ONLINE_MS = 3 * 60000;
               } @empty { <div class="text-sm opacity-60">{{ 'common.empty' | t }}</div> }
             </div></div>
           </div>
+          @if (auth.can('usage')) { <div class="mt-4"><app-usage-chart [clientId]="c.id" [subs]="d.subscriptions" /></div> }
         }
         @case ('chat') {
           <div class="card bg-base-100 shadow"><div class="card-body p-3 h-[65vh]">
@@ -112,12 +114,13 @@ const ONLINE_MS = 3 * 60000;
         }
         @case ('pays') {
           <div class="overflow-x-auto bg-base-100 rounded-box shadow"><table class="table table-sm">
-            <thead><tr><th>{{ 'cd.date' | t }}</th><th>{{ 'subs.plan' | t }}</th><th>{{ 'cd.amount' | t }}</th><th>{{ 'cd.method' | t }}</th><th>{{ 'common.status' | t }}</th><th>{{ 'cd.reference' | t }}</th></tr></thead>
+            <thead><tr><th>{{ 'cd.date' | t }}</th><th>{{ 'subs.plan' | t }}</th><th>{{ 'cd.amount' | t }}</th><th>{{ 'cd.method' | t }}</th><th>{{ 'common.status' | t }}</th><th>{{ 'cd.reference' | t }}</th><th></th></tr></thead>
             <tbody>@for (p of d.payments; track p.id) {
               <tr><td class="whitespace-nowrap">{{ i18n.date(p.createdAt) }}</td><td>{{ p.plan_id }}</td><td class="whitespace-nowrap">{{ p.amount }} {{ p.currency }}</td>
-                <td>{{ p.method_id }}</td><td><span class="badge badge-sm" [class]="payBadge(p.state_effective)">{{ 'st.' + p.state_effective | t }}</span></td><td class="text-xs max-w-48 truncate">{{ p.reference || '—' }}</td></tr>
-            } @empty { <tr><td colspan="6" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }</tbody>
+                <td>{{ p.method_id }}</td><td><span class="badge badge-sm" [class]="payBadge(p.state_effective)">{{ 'st.' + p.state_effective | t }}</span></td><td class="text-xs max-w-48 truncate">{{ p.reference || '—' }}</td><td>@if (p.state === 'paid') { <a class="btn btn-xs" [href]="'/api/receipts/payment/' + p.id + '/pdf'" [title]="'rcpt.download' | t">📄 PDF</a> }</td></tr>
+            } @empty { <tr><td colspan="7" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }</tbody>
           </table></div>
+          <p class="text-xs opacity-60 mt-2">🔏 {{ 'rcpt.hint' | t }}</p>
         }
         @case ('activity') {
           <div class="bg-base-100 rounded-box shadow"><ul class="divide-y divide-base-300">

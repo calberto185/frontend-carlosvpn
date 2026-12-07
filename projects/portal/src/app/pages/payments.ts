@@ -16,6 +16,7 @@ import { I18n, TPipe } from '../core/i18n';
           <div class="flex items-center gap-3 p-3 text-sm">
             <div class="grow"><div class="font-medium">{{ p.amount }} {{ p.currency }}</div><div class="text-xs opacity-60">{{ i18n.date(p.createdAt) }} · {{ p.plan_id }}</div></div>
             <span class="badge badge-sm" [class]="cls(p.state)">{{ ('pay.' + p.state) | t }}</span>
+            @if (p.state === 'paid') { <a class="btn btn-xs btn-ghost" [href]="'/api/portal/orders/' + p.id + '/receipt'" [title]="'rcpt.download' | t">📄 PDF</a> }
             <a class="btn btn-xs" [class.btn-primary]="p.state === 'pending'" [routerLink]="['/pedido', p.id]">{{ (p.state === 'pending' ? 'pay.pay' : 'pay.open') | t }}</a>
           </div>
         } @empty { <div class="p-6 text-center opacity-60">{{ 'pay.none' | t }}</div> }
