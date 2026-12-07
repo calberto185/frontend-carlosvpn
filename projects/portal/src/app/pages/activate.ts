@@ -11,7 +11,7 @@ import { I18n, LangPicker, TPipe } from '../core/i18n';
   selector: 'p-activate',
   imports: [FormsModule, RouterLink, TPipe, LangPicker],
   template: `
-    <div class="min-h-screen flex flex-col items-center justify-center p-4 bg-gradient-to-br from-[#2a2060] via-[#3b2f7a] to-[#5a4bb0]">
+    <div class="min-h-screen flex flex-col items-center justify-center p-4 hero-bg">
       <div class="w-full max-w-sm">
         <div class="flex justify-end mb-2"><p-lang class="text-white" /></div>
         <div class="card bg-base-100 shadow-2xl"><div class="card-body gap-3">

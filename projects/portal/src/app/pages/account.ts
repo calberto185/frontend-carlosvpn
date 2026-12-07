@@ -63,7 +63,7 @@ import { I18n, LANGS, TPipe } from '../core/i18n';
             <div class="flex flex-wrap gap-2">
               <button class="btn btn-xs" (click)="copy(codes().join('\n'))">📋 {{ 'mfa.copy' | t }}</button>
               <button class="btn btn-xs" (click)="download()">⬇️ {{ 'mfa.download' | t }}</button>
-              <button class="btn btn-xs btn-primary" (click)="codes.set([])">{{ 'mfa.savedCodes' | t }}</button>
+              <button class="btn btn-xs btn-primary" (click)="closeCodes()">{{ 'mfa.savedCodes' | t }}</button>
             </div>
           </div>
         } @else if (!m.mfa?.enabled && !setup()) {
@@ -151,6 +151,7 @@ export class Account {
       await this.s.load();
     } catch (e) { this.mfaFail(e); }
   }
+  closeCodes() { if (confirm(this.i18n.t('mfa.savedConfirm'))) this.codes.set([]); }
   download() {
     const blob = new Blob([`${this.i18n.t('mfa.title')}\n\n${this.codes().join('\n')}\n`], { type: 'text/plain' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'codigos-recuperacion.txt'; a.click(); URL.revokeObjectURL(a.href);

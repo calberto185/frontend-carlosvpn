@@ -81,7 +81,17 @@ const THEME = 'cvpn_theme';
             <button class="btn btn-sm" (click)="auth.logout()">{{ 'login.logout' | t }}</button>
           </div>
         </header>
-        <main class="p-4 md:p-6 w-full max-w-7xl mx-auto"><router-outlet /></main>
+        <main class="p-4 md:p-6 w-full max-w-7xl mx-auto">
+          @if (mfaNudge()) {
+            <div role="alert" class="alert alert-warning mb-4 flex flex-wrap">
+              <span class="text-2xl">🔐</span>
+              <div class="grow min-w-48"><div class="font-semibold">{{ 'mfa.nudgeTitle' | t }}</div><div class="text-sm">{{ 'mfa.nudgeText' | t }}</div></div>
+              <div class="flex gap-2"><a class="btn btn-sm btn-primary" routerLink="/account" (click)="snoozeMfa()">{{ 'mfa.nudgeGo' | t }}</a>
+                <button class="btn btn-sm btn-ghost" (click)="snoozeMfa()">{{ 'mfa.nudgeLater' | t }}</button></div>
+            </div>
+          }
+          <router-outlet />
+        </main>
       </div>
       <div class="drawer-side z-40">
         <label for="sidebar" class="drawer-overlay" aria-label="close"></label>
@@ -146,8 +156,15 @@ export class Shell implements OnInit, OnDestroy {
   }
   // Con la sección cerrada, su encabezado muestra los avisos de dentro (pagos por revisar).
   groupBadge = (g: NavGroup) => (g.children.some((c) => c.path === '/payments') && this.attention.n() > 0 ? { n: this.attention.n(), cls: 'badge-warning' } : null);
+  // Aviso para activar la verificación en dos pasos: al entrar, hasta que la active ("Más tarde" lo oculta en esta sesión del navegador).
+  private url = signal('');
+  private snoozed = signal((() => { try { return sessionStorage.getItem('cvpn_mfa_snooze') === '1'; } catch { return false; } })());
+  mfaNudge = computed(() => { const u = this.auth.user(); return !!u && !u.mfa_enabled && !this.snoozed() && !this.url().startsWith('/account'); });
+  snoozeMfa() { this.snoozed.set(true); try { sessionStorage.setItem('cvpn_mfa_snooze', '1'); } catch { /* sin almacenamiento */ } }
   constructor() {
     const router = inject(Router);
+    this.url.set(router.url);
+    router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e: any) => this.url.set(e.urlAfterRedirects));
     try { this.opened.set(new Set(JSON.parse(localStorage.getItem(OPEN) || '[]'))); } catch { /* sin almacenamiento */ }
     this.openCurrent(router.url);
     router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e: any) => this.openCurrent(e.urlAfterRedirects));
