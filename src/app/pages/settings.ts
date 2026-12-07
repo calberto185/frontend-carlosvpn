@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { Auth } from '../core/auth';
 import { Act } from '../shared/act';
@@ -25,7 +26,7 @@ const same = (a: Texts, b: Texts) => { const x = clean(a), y = clean(b); return 
 // Un campo vacío usa el valor del servidor (.env o texto por defecto), que se muestra como referencia.
 @Component({
   selector: 'app-settings',
-  imports: [FormsModule, TPipe],
+  imports: [FormsModule, TPipe, RouterLink],
   template: `
     <h1 class="text-2xl mb-1">{{ 'set.title' | t }}</h1>
     <p class="text-sm opacity-70 mb-4">{{ 'set.applyHint' | t }}</p>
@@ -76,16 +77,8 @@ const same = (a: Texts, b: Texts) => { const x = clean(a), y = clean(b); return 
 
         <div class="divider my-0"></div>
         <h2 class="font-semibold">{{ 'set.dlSection' | t }}</h2>
-        <p class="text-xs opacity-70 -mt-2">{{ 'set.dlHint' | t }}</p>
-        <div class="grid gap-2">
-          @for (k of appKeys; track k) {
-            <label class="form-control">
-              <span class="label-text text-sm">{{ ('set.dl.' + k) | t }}</span>
-              <input class="input input-bordered input-sm mono text-xs" [disabled]="!canEdit()" [placeholder]="defaults().apps[k] || ''"
-                     [ngModel]="apps()[k] || ''" (ngModelChange)="setApp(k, $event)" />
-            </label>
-          }
-        </div>
+        <!-- Las descargas ya no van una por una en el mensaje: se gestionan en 📲 Apps y el cliente recibe un solo enlace. -->
+        <a class="alert alert-info text-sm" routerLink="/apps">📲 <span>{{ 'set.dlMoved' | t }} →</span></a>
 
         <div class="divider my-0"></div>
         <h2 class="font-semibold">{{ 'set.happSection' | t }}</h2>

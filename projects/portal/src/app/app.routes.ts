@@ -4,6 +4,7 @@ import { mustChangeGuard, sessionGuard } from './core/session';
 // Área de clientes: entrar, registrarse, recuperar la clave, crear contraseña (enlace) y, con sesión, Mi VPN / Soporte / Pagos / Cuenta.
 // Con una clave temporal del admin, antes de nada: /clave (cambio obligatorio).
 export const routes: Routes = [
+  { path: 'apps', loadComponent: () => import('./pages/apps').then((m) => m.AppsPage) }, // pública: descargas por plataforma
   { path: 'entrar', loadComponent: () => import('./pages/login').then((m) => m.Login) },
   { path: 'activar', loadComponent: () => import('./pages/activate').then((m) => m.Activate) },
   { path: 'registro', loadComponent: () => import('./pages/signup').then((m) => m.Signup) },
