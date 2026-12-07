@@ -9,6 +9,7 @@ const NAV = [
   { path: '/', label: 'nav.vpn', icon: '🛡', exact: true },
   { path: '/soporte', label: 'nav.support', icon: '💬' },
   { path: '/pagos', label: 'nav.payments', icon: '💳' },
+  { path: '/aplicaciones', label: 'nav.apps', icon: '📲' },
   { path: '/cuenta', label: 'nav.account', icon: '👤' },
 ];
 

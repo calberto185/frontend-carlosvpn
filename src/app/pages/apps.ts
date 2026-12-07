@@ -70,8 +70,13 @@ type Link = { platform: string; url: string; label: string; recommended: boolean
         } @else { <p class="text-xs opacity-60 mt-2">{{ 'apps.iconAfter' | t }}</p> }
 
         <div class="flex items-center gap-2 mt-4"><span class="font-semibold text-sm grow">{{ 'apps.description' | t }}</span>
-          <select class="select select-bordered select-xs" [ngModel]="el()" (ngModelChange)="el.set($event)">@for (l of langs; track l.code) { <option [value]="l.code">{{ l.label }}{{ f.description[l.code] ? ' ✓' : '' }}</option> }</select></div>
+          <select class="select select-bordered select-xs" [ngModel]="el()" (ngModelChange)="el.set($event)">@for (l of langs; track l.code) { <option [value]="l.code">{{ l.label }}{{ f.description[l.code] || f.guide[l.code] ? ' ✓' : '' }}</option> }</select></div>
         <textarea class="textarea textarea-bordered textarea-sm w-full mt-1" rows="2" maxlength="300" [(ngModel)]="f.description[el()]" [placeholder]="'apps.descriptionPh' | t"></textarea>
+        <div class="font-semibold text-sm mt-3">📖 {{ 'apps.guide' | t }} ({{ langLabel() }})</div>
+        <p class="text-xs opacity-60">{{ 'apps.guideHint' | t }}</p>
+        <textarea class="textarea textarea-bordered textarea-sm w-full mt-1 leading-relaxed" rows="6" maxlength="3000" [(ngModel)]="f.guide[el()]" [placeholder]="'apps.guidePh' | t"></textarea>
+        <label class="form-control mt-2"><span class="label-text text-sm">🎬 {{ 'apps.video' | t }}</span>
+          <input class="input input-bordered input-sm font-mono text-xs" maxlength="300" placeholder="https://youtu.be/…" [(ngModel)]="f.video_url" /></label>
 
         <div class="font-semibold text-sm mt-4">{{ 'apps.links' | t }}</div>
         <p class="text-xs opacity-60">{{ 'apps.linksHint' | t }}</p>
@@ -108,17 +113,18 @@ export class Apps implements OnInit {
   d = signal<any>(null); el = signal('es');
   f: any = null;
   icon = (p: string) => PLAT_ICON[p] || '•';
+  langLabel = () => LANGS.find((l) => l.code === this.el())?.label || this.el();
   platsOf = (a: any) => [...new Set<string>((a.links || []).map((l: Link) => l.platform))];
   recOn = (a: any, p: string) => (a.links || []).some((l: Link) => l.platform === p && l.recommended);
 
   async ngOnInit() { this.el.set(this.i18n.lang()); await this.load(); }
   async load() { const r = await this.act.run(() => this.api.get('/api/apps-admin')); if (r) this.d.set(r); }
   edit(a: any) {
-    this.f = a ? structuredClone({ ...a, description: a.description || {}, links: a.links || [] })
-      : { name: '', emoji: '', description: {}, links: [{ platform: 'android', url: '', label: '', recommended: true }], deeplink: '', enabled: true, hidden: false, sort: (this.d()?.apps?.length || 0) + 1 };
+    this.f = a ? structuredClone({ ...a, description: a.description || {}, guide: a.guide || {}, video_url: a.video_url || '', links: a.links || [] })
+      : { name: '', emoji: '', description: {}, guide: {}, video_url: '', links: [{ platform: 'android', url: '', label: '', recommended: true }], deeplink: '', enabled: true, hidden: false, sort: (this.d()?.apps?.length || 0) + 1 };
   }
   private body(f: any) {
-    return { name: f.name, emoji: f.emoji, description: f.description, deeplink: (f.deeplink || '').trim(), enabled: !!f.enabled, hidden: !!f.hidden, sort: Number(f.sort) || 0,
+    return { name: f.name, emoji: f.emoji, description: f.description, guide: f.guide, video_url: (f.video_url || '').trim(), deeplink: (f.deeplink || '').trim(), enabled: !!f.enabled, hidden: !!f.hidden, sort: Number(f.sort) || 0,
       links: f.links.filter((l: Link) => (l.url || '').trim()).map((l: Link) => ({ platform: l.platform, url: l.url.trim(), label: (l.label || '').trim(), recommended: !!l.recommended })) };
   }
   async save() {
