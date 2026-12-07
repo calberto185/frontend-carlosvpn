@@ -4,6 +4,7 @@ import { authGuard, permGuard } from './core/guards';
 // Cada pantalla se carga bajo demanda y exige el permiso "ver" de su clave (la misma que usa el backend).
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./pages/login').then((m) => m.Login) },
+  { path: 'reset', loadComponent: () => import('./pages/reset').then((m) => m.Reset) },
   {
     path: '', canActivate: [authGuard], loadComponent: () => import('./layout/shell').then((m) => m.Shell),
     children: [
@@ -18,6 +19,7 @@ export const routes: Routes = [
       { path: 'countries', canActivate: [permGuard('settings/countries')], loadComponent: () => import('./pages/countries').then((m) => m.Countries) },
       { path: 'servers', canActivate: [permGuard('settings/servers')], loadComponent: () => import('./pages/servers').then((m) => m.Servers) },
       { path: 'settings', canActivate: [permGuard('settings/general')], loadComponent: () => import('./pages/settings').then((m) => m.Settings) },
+      { path: 'account', loadComponent: () => import('./pages/account').then((m) => m.Account) },
       { path: 'brand', canActivate: [permGuard('settings/brand')], loadComponent: () => import('./pages/brand').then((m) => m.Brand) },
       { path: 'shop', canActivate: [permGuard('settings/shop')], loadComponent: () => import('./pages/shop-settings').then((m) => m.ShopSettings) },
       { path: 'whatsapp', canActivate: [permGuard('settings/whatsapp')], loadComponent: () => import('./pages/whatsapp-settings').then((m) => m.WhatsappSettings) },

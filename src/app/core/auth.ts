@@ -4,7 +4,7 @@ import { Api } from './api';
 import { I18n } from '../i18n/i18n';
 
 export type Action = 'view' | 'create' | 'update' | 'delete';
-export interface User { id: string; email: string; name: string; role: string; language?: string; }
+export interface User { id: string; email: string; name: string; role: string; language?: string; mfa_enabled?: boolean; }
 type Perms = Record<string, Partial<Record<Action, boolean>>>;
 
 @Injectable({ providedIn: 'root' })
@@ -34,8 +34,16 @@ export class Auth {
     catch { this.perms.set({}); }
   }
 
-  async login(email: string, password: string) {
-    const r = await this.api.post<{ user: User }>('/api/auth/login', { email, password });
+  /** Devuelve el ticket si la cuenta tiene verificación en dos pasos (falta el código de la app). */
+  async login(email: string, password: string): Promise<string | null> {
+    const r = await this.api.post<{ user?: User; mfa_required?: boolean; ticket?: string }>('/api/auth/login', { email, password });
+    if (r.mfa_required && r.ticket) return r.ticket;
+    this.loaded = Promise.resolve(true);
+    await this.setUser(r.user!);
+    return null;
+  }
+  async loginCode(ticket: string, code: string) {
+    const r = await this.api.post<{ user: User }>('/api/auth/login/mfa', { ticket, code });
     this.loaded = Promise.resolve(true);
     await this.setUser(r.user);
   }
