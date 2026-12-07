@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs/operators';
+import { BrandInfo } from '../core/brand';
 import { Auth } from '../core/auth';
 import { Attention } from '../core/attention';
 import { Realtime } from '../core/realtime';
@@ -31,6 +32,7 @@ const NAV: (NavItem | NavGroup)[] = [
     { path: '/payment-methods', key: 'settings/payment-methods', label: 'nav.methods', icon: '🏦' },
     { path: '/gateways', key: 'settings/payment-methods', label: 'nav.gateways', icon: '⚡' },
     { path: '/countries', key: 'settings/countries', label: 'nav.countries', icon: '🌍' },
+    { path: '/brand', key: 'settings/brand', label: 'nav.brand', icon: '🎨' },
     { path: '/shop', key: 'settings/shop', label: 'nav.shop', icon: '🛒' },
     { path: '/legal', key: 'settings/legal', label: 'nav.legal', icon: '📜' },
   ] },
@@ -83,7 +85,11 @@ const THEME = 'cvpn_theme';
       <div class="drawer-side z-40">
         <label for="sidebar" class="drawer-overlay" aria-label="close"></label>
         <aside class="w-64 min-h-full bg-base-100 border-e border-base-300 p-3">
-          <div class="text-xl font-extrabold text-primary px-3 py-3">{{ 'app.name' | t }}</div>
+          <div class="flex items-center gap-2 px-3 py-3">
+            @if (brand.b().logo_url) { <img [src]="brand.b().logo_url" alt="" class="h-8 max-w-12 object-contain" /> }
+            <div class="min-w-0"><div class="text-xl font-extrabold text-primary truncate">{{ brand.b().name || ('app.name' | t) }}</div>
+              @if (brand.b().slogan) { <div class="text-xs opacity-60 truncate">{{ brand.b().slogan }}</div> }</div>
+          </div>
           <ul class="menu gap-0.5 w-full">
             @for (n of items(); track $index) {
               @if (isGroup(n)) {
@@ -109,6 +115,7 @@ const THEME = 'cvpn_theme';
 })
 export class Shell implements OnInit, OnDestroy {
   auth = inject(Auth);
+  brand = inject(BrandInfo);
   attention = inject(Attention);
   private rt = inject(Realtime);
   // Al entrar al panel se abre el canal en tiempo real; al salir (cerrar sesión) se cierra.

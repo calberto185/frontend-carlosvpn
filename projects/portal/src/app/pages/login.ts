@@ -15,8 +15,9 @@ import { I18n, LangPicker, TPipe } from '../core/i18n';
         <div class="flex justify-end mb-2"><p-lang class="text-white" /></div>
         <div class="card bg-base-100 shadow-2xl"><div class="card-body gap-3">
           <div class="text-center">
-            <div class="text-3xl">🔐</div>
+            @if (s.info().logo_url) { <img [src]="s.info().logo_url" alt="" class="h-14 mx-auto object-contain" /> } @else { <div class="text-3xl">🔐</div> }
             <h1 class="text-2xl font-bold">{{ s.info().brand || ('app.title' | t) }}</h1>
+            @if (s.info().slogan) { <p class="text-sm opacity-80">{{ s.info().slogan }}</p> }
             <p class="text-sm opacity-70">{{ 'login.subtitle' | t }}</p>
           </div>
           @if (error()) { <div role="alert" class="alert alert-error text-sm py-2">{{ error() }}</div> }

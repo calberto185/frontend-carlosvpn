@@ -32,8 +32,7 @@ const GROUPS: { p: string; k: string }[] = [
         @case ('look') {
           <div class="grid gap-4 lg:grid-cols-2">
             <div class="card bg-base-100 shadow"><div class="card-body gap-3">
-              <label class="form-control"><span class="label-text">{{ 'shop.brand' | t }}</span>
-                <input class="input input-bordered" maxlength="60" [placeholder]="'shop.brandPh' | t" [(ngModel)]="s.brand" [disabled]="!canEdit" /></label>
+              <a class="alert alert-info text-sm py-2" routerLink="/brand">🎨 <span>{{ 'shop.brandMoved' | t }} <b>{{ d.brand.name }}</b> →</span></a>
               <div class="flex flex-wrap gap-4">
                 <label class="form-control"><span class="label-text">{{ 'shop.mode' | t }}</span>
                   <select class="select select-bordered select-sm" [(ngModel)]="s.theme.mode" [disabled]="!canEdit"><option value="dark">{{ 'shop.dark' | t }}</option><option value="light">{{ 'shop.light' | t }}</option></select></label>
@@ -66,8 +65,8 @@ const GROUPS: { p: string; k: string }[] = [
               <!-- Vista previa aproximada -->
               <div class="rounded-box overflow-hidden shadow border border-base-300" [attr.data-theme]="s.theme.mode">
                 <div class="p-4 text-white" [style.background]="'linear-gradient(135deg,' + s.theme.hero_from + ',' + s.theme.hero_to + ')'" [style.font-family]="fontPreview()">
-                  <div class="flex items-center gap-2 font-bold">@if (d.assets.logo.url) { <img [src]="d.assets.logo.url" alt="" class="h-7" /> } @else { 🔐 } {{ s.brand || 'VPN' }}</div>
-                  <div class="text-xl font-extrabold mt-3">{{ text('hero.title') }}</div>
+                  <div class="flex items-center gap-2 font-bold">@if (d.brand.logo_url) { <img [src]="d.brand.logo_url" alt="" class="h-7" /> } @else { 🔐 } {{ brandName() }}</div>
+                  <div class="text-xl font-extrabold mt-3">{{ textOf('hero.title') || d.brand.slogan[el()] || text('hero.title') }}</div>
                   <div class="text-xs opacity-80">{{ text('hero.subtitle') }}</div>
                 </div>
                 <div class="p-4 bg-base-200 flex gap-3" [style.font-family]="fontPreview()">
@@ -79,7 +78,7 @@ const GROUPS: { p: string; k: string }[] = [
                 </div>
               </div>
               <div class="card bg-base-100 shadow"><div class="card-body gap-3">
-                @for (k of ['logo', 'favicon', 'og', 'font']; track k) {
+                @for (k of assetKeys(); track k) {
                   <div class="flex flex-wrap items-center gap-3">
                     <div class="w-40"><div class="font-medium text-sm">{{ 'shop.a.' + k | t }}</div><div class="text-xs opacity-60">{{ d.assets[k].types.join(', ').toUpperCase() }} · ≤ {{ d.assets[k].max_kb }} KB</div></div>
                     @if (d.assets[k].url) {
@@ -132,12 +131,7 @@ const GROUPS: { p: string; k: string }[] = [
           <div class="grid gap-4 lg:grid-cols-2">
             <div class="card bg-base-100 shadow"><div class="card-body gap-3">
               <select class="select select-bordered select-sm w-48" [ngModel]="el()" (ngModelChange)="el.set($event)">@for (l of enabledLangs(); track l.code) { <option [value]="l.code">{{ l.label }}</option> }</select>
-              <label class="form-control"><span class="label-text">{{ 'shop.metaTitle' | t }} ({{ (s.meta.title[el()] || '').length }}/70)</span>
-                <input class="input input-bordered" maxlength="70" [placeholder]="text('meta.title') + ' · ' + (s.brand || 'VPN')" [(ngModel)]="s.meta.title[el()]" [disabled]="!canEdit" /></label>
-              <label class="form-control"><span class="label-text">{{ 'shop.metaDesc' | t }} ({{ (s.meta.description[el()] || '').length }}/300)</span>
-                <textarea class="textarea textarea-bordered" rows="3" maxlength="300" [placeholder]="text('hero.subtitle')" [(ngModel)]="s.meta.description[el()]" [disabled]="!canEdit"></textarea></label>
-              <label class="form-control"><span class="label-text">{{ 'shop.metaKeywords' | t }}</span>
-                <input class="input input-bordered" maxlength="200" placeholder="vpn, ..." [(ngModel)]="s.meta.keywords[el()]" [disabled]="!canEdit" /></label>
+              <a class="alert alert-info text-sm py-2" routerLink="/brand">🎨 <span>{{ 'shop.seoMoved' | t }} →</span></a>
               <label class="label cursor-pointer justify-start gap-2"><input type="checkbox" class="toggle toggle-sm" [(ngModel)]="s.meta.index" [disabled]="!canEdit" /><span class="label-text">{{ 'shop.index' | t }}</span></label>
               <p class="text-xs opacity-60">{{ 'shop.seoHint' | t }}</p>
             </div></div>
@@ -145,14 +139,14 @@ const GROUPS: { p: string; k: string }[] = [
               <div class="card bg-base-100 shadow"><div class="card-body gap-1">
                 <div class="text-xs opacity-60">Google</div>
                 <div class="text-xs text-success truncate">{{ d.shop_url }}</div>
-                <div class="text-lg link link-primary no-underline truncate">{{ s.meta.title[el()] || (text('meta.title') + ' · ' + (s.brand || 'VPN')) }}</div>
-                <div class="text-sm opacity-80 line-clamp-2">{{ s.meta.description[el()] || text('hero.subtitle') }}</div>
+                <div class="text-lg link link-primary no-underline truncate">{{ metaTitle() }}</div>
+                <div class="text-sm opacity-80 line-clamp-2">{{ metaDesc() }}</div>
               </div></div>
               <div class="card bg-base-100 shadow overflow-hidden">
-                @if (d.assets.og.url || d.assets.logo.url) { <img [src]="d.assets.og.url || d.assets.logo.url" alt="" class="w-full max-h-48 object-cover bg-base-200" /> }
+                @if (d.brand.og_url || d.brand.logo_url) { <img [src]="d.brand.og_url || d.brand.logo_url" alt="" class="w-full max-h-48 object-cover bg-base-200" /> }
                 <div class="card-body p-3 gap-0"><div class="text-xs opacity-60">Telegram / WhatsApp</div>
-                  <div class="font-semibold">{{ s.meta.title[el()] || (text('meta.title') + ' · ' + (s.brand || 'VPN')) }}</div>
-                  <div class="text-sm opacity-80 line-clamp-2">{{ s.meta.description[el()] || text('hero.subtitle') }}</div></div>
+                  <div class="font-semibold">{{ metaTitle() }}</div>
+                  <div class="text-sm opacity-80 line-clamp-2">{{ metaDesc() }}</div></div>
               </div>
             </div>
           </div>
@@ -208,6 +202,10 @@ export class ShopSettings implements OnInit {
   textOf = (k: string) => this.s?.texts?.[this.el()]?.[k] || '';
   setText(k: string, v: string) { const l = this.el(); this.s.texts[l] = { ...(this.s.texts[l] || {}) }; if (v) this.s.texts[l][k] = v; else delete this.s.texts[l][k]; }
   planConf(id: string) { const c = (this.s.plans[id] ||= { hidden: false, badge: {}, order: null }); c.badge ||= {}; return c; }
+  assetKeys = () => Object.keys(this.d()?.assets || {});
+  brandName = () => { const b = this.d()?.brand; return (this.el() === 'ru' ? b?.name_ru : b?.name) || b?.name || 'VPN'; };
+  metaTitle = () => this.d()?.brand?.meta?.title?.[this.el()] || (this.text('meta.title') + ' · ' + this.brandName());
+  metaDesc = () => this.d()?.brand?.meta?.description?.[this.el()] || String(this.d()?.brand?.description?.[this.el()] || '').replace(/\s+/g, ' ') || this.text('hero.subtitle');
   accept = (k: string) => ({ logo: 'image/png,image/jpeg,image/webp', favicon: 'image/png,image/x-icon,.ico', og: 'image/png,image/jpeg', font: '.woff2,font/woff2' } as Record<string, string>)[k];
   toggleLang(l: string) {
     const en: string[] = this.s.languages.enabled;
@@ -226,7 +224,7 @@ export class ShopSettings implements OnInit {
   async load() { const r = await this.act.run(() => this.api.get('/api/shop-admin')); if (r) this.take(r); }
   async save() {
     const s = this.s;
-    const body = { brand: s.brand, theme: s.theme, font: s.font, languages: s.languages, texts: s.texts, meta: s.meta, sections: s.sections, contact: s.contact,
+    const body = { theme: s.theme, font: s.font, languages: s.languages, texts: s.texts, meta: { index: s.meta.index !== false }, sections: s.sections, contact: s.contact,
       plans: Object.fromEntries(Object.entries(s.plans).map(([id, p]: [string, any]) => [id, { hidden: !!p.hidden, badge: p.badge || {}, order: p.order === '' || p.order == null ? null : Number(p.order) }])) };
     this.busy.set(true);
     const r = await this.act.run(() => this.api.put('/api/shop-admin', body), 'common.saved');

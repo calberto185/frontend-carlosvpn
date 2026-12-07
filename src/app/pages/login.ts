@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Auth } from '../core/auth';
+import { BrandInfo } from '../core/brand';
 import { I18n, LANGS, TPipe } from '../i18n/i18n';
 
 @Component({
@@ -12,7 +13,8 @@ import { I18n, LANGS, TPipe } from '../i18n/i18n';
       <form class="card bg-base-100 shadow-xl w-full max-w-md" (ngSubmit)="submit()">
         <div class="card-body gap-3">
           <div class="flex items-center gap-2">
-            <h1 class="text-2xl text-primary grow">{{ 'app.name' | t }}</h1>
+            @if (brand.b().logo_url) { <img [src]="brand.b().logo_url" alt="" class="h-9 max-w-14 object-contain" /> }
+            <h1 class="text-2xl text-primary grow">{{ brand.b().name || ('app.name' | t) }}</h1>
             <select class="select select-bordered select-sm" [value]="i18n.lang()" (change)="i18n.set($any($event.target).value)" [attr.aria-label]="'common.language' | t">
               @for (l of langs; track l.code) { <option [value]="l.code">{{ l.label }}</option> }
             </select>
@@ -32,6 +34,7 @@ export class Login {
   private auth = inject(Auth);
   private router = inject(Router);
   i18n = inject(I18n);
+  brand = inject(BrandInfo);
   langs = LANGS;
   email = ''; password = '';
   busy = signal(false); error = signal('');
