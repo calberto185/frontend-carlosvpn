@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -14,7 +15,7 @@ const GB = 1024 ** 3;
 // Suscripciones: lo nuestro (cliente, plan, vencimiento) + datos en vivo de los paneles (tráfico, conexión, app).
 @Component({
   selector: 'app-subscriptions',
-  imports: [FormsModule, TPipe],
+  imports: [FormsModule, TPipe, RouterLink],
   template: `
     <div class="flex flex-wrap items-center gap-2 mb-3">
       <h1 class="text-2xl grow">{{ 'subs.title' | t }} <span class="text-sm opacity-60">({{ shownList().length }}/{{ list().length }})</span></h1>
@@ -80,17 +81,47 @@ const GB = 1024 ** 3;
     </div>
 
     @if (newOpen()) {
-      <div class="modal modal-open" (click)="newOpen.set(false)"><div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal modal-open" (click)="newOpen.set(false)"><div class="modal-box max-w-2xl" (click)="$event.stopPropagation()">
         <h3 class="font-bold text-lg mb-3">{{ 'subs.provision' | t }}</h3>
-        <div class="grid gap-3">
-          <label class="form-control"><span class="label-text">{{ 'subs.plan' | t }}</span>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label class="form-control sm:col-span-2"><span class="label-text">{{ 'so.reason' | t }} *</span>
+            <select class="select select-bordered" [(ngModel)]="nf.reason" (ngModelChange)="loadPayments()">
+              <option value="" disabled>—</option>@for (r of reasons; track r) { <option [value]="r">{{ 'so.r.' + r | t }}</option> }</select></label>
+          @if (nf.reason === 'sale') {
+            <div class="sm:col-span-2 alert alert-info text-sm py-2"><span>💳 {{ 'so.saleHint' | t }} <a class="link font-semibold" routerLink="/payments" (click)="newOpen.set(false)">{{ 'so.goPayments' | t }}</a></span></div>
+          }
+          @if (clients().length) { <label class="form-control sm:col-span-2"><span class="label-text">{{ 'subs.client' | t }}</span>
+            <select class="select select-bordered" [(ngModel)]="nf.client_id" (ngModelChange)="loadPayments()"><option value="">—</option>@for (c of clients(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label> }
+          @if (nf.reason === 'sale') {
+            <label class="form-control sm:col-span-2"><span class="label-text">{{ 'so.payment' | t }} *</span>
+              <select class="select select-bordered" [(ngModel)]="nf.payment_id"><option value="">—</option>
+                @for (p of payments(); track p.id) { <option [value]="p.id">{{ i18n.day(p.paid_at) }} · {{ p.amount }} {{ p.currency }} · {{ p.plan_id }}</option> }</select>
+              @if (!payments().length) { <span class="label-text-alt text-warning mt-1">{{ 'so.noPayments' | t }}</span> }</label>
+          }
+          <label class="form-control sm:col-span-2"><span class="label-text">{{ 'subs.plan' | t }}</span>
             <select class="select select-bordered" [(ngModel)]="nf.plan_id">@for (p of plans(); track p.id) { <option [value]="p.id">{{ planName(p) }} — {{ p.price.amount }} {{ p.price.currency }}</option> }</select></label>
-          @if (clients().length) { <label class="form-control"><span class="label-text">{{ 'subs.client' | t }}</span>
-            <select class="select select-bordered" [(ngModel)]="nf.client_id"><option value="">—</option>@for (c of clients(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label> }
-          <label class="form-control"><span class="label-text">{{ 'subs.label' | t }}</span><input class="input input-bordered" [(ngModel)]="nf.label" /></label>
+          <label class="form-control"><span class="label-text">{{ 'so.days' | t }}</span>
+            <input type="number" min="1" max="3650" class="input input-bordered" [placeholder]="selPlan()?.duration_days || ''" [(ngModel)]="nf.days" />
+            @if (expiryPreview(); as e) { <span class="label-text-alt opacity-70 mt-1">{{ 'so.expires' | t }}: {{ e }}</span> }
+            @if (!auth.isAdmin() && nf.reason === 'trial') { <span class="label-text-alt text-warning mt-1">{{ 'so.trialMax' | t }}</span> }</label>
+          <label class="form-control"><span class="label-text">{{ 'so.devices' | t }}</span>
+            <input type="number" min="0" max="100" class="input input-bordered" [placeholder]="selPlan()?.hwid_limit ?? ''" [(ngModel)]="nf.hwid_limit" /></label>
+          <label class="form-control"><span class="label-text">{{ 'so.traffic' | t }}</span>
+            <input type="number" min="0" class="input input-bordered" [placeholder]="selPlan() ? (selPlan().traffic?.mode === 'quota' ? selPlan().traffic.gb : '0 = ∞') : ''" [(ngModel)]="nf.traffic_gb" />
+            <span class="label-text-alt opacity-60 mt-1">{{ 'so.overrideHint' | t }}</span></label>
           <label class="form-control"><span class="label-text">{{ 'common.language' | t }}</span><select class="select select-bordered" [(ngModel)]="nf.language">@for (l of langs; track l.code) { <option [value]="l.code">{{ l.label }}</option> }</select></label>
+          <label class="form-control sm:col-span-2"><span class="label-text">{{ 'subs.label' | t }}</span><input class="input input-bordered" maxlength="60" [placeholder]="'so.labelPh' | t" [(ngModel)]="nf.label" /></label>
+          <label class="form-control sm:col-span-2"><span class="label-text">{{ 'so.note' | t }}@if (needsNote()) { * }</span>
+            <textarea class="textarea textarea-bordered" rows="2" maxlength="500" [placeholder]="'so.notePh' | t" [(ngModel)]="nf.note"></textarea></label>
+          <div class="sm:col-span-2 p-3 rounded-box bg-base-200">
+            <div class="text-sm font-semibold mb-1">📨 {{ 'so.send' | t }}</div>
+            <div class="flex flex-wrap gap-4">@for (c of ['telegram', 'whatsapp', 'email']; track c) {
+              <label class="label cursor-pointer gap-2 py-0"><input type="checkbox" class="checkbox checkbox-sm" [checked]="nf.send.includes(c)" (change)="toggleSend(c)" /><span class="label-text">{{ 'cx.ch.' + c | t }}</span></label> }</div>
+            <span class="text-xs opacity-60">{{ 'so.sendHint' | t }}</span>
+          </div>
         </div>
-        <div class="modal-action"><button class="btn" (click)="newOpen.set(false)">{{ 'common.cancel' | t }}</button><button class="btn btn-primary" (click)="provision()" [disabled]="!nf.plan_id">{{ 'common.create' | t }}</button></div>
+        <div class="modal-action"><button class="btn" (click)="newOpen.set(false)">{{ 'common.cancel' | t }}</button>
+          <button class="btn btn-primary" (click)="provision()" [disabled]="!canCreate()">{{ 'common.create' | t }}</button></div>
       </div></div>
     }
 
@@ -104,6 +135,11 @@ const GB = 1024 ** 3;
         <p class="text-sm opacity-70 mb-3">
           @if (row?.client) { {{ contact(row.client) }} · }
           {{ s.label || '—' }} · {{ 'subs.expires' | t }}: {{ i18n.day(s.expires_at) }} ({{ rel(s.expires_at) }}) · {{ 'subs.plan' | t }}: {{ planName(row?.plan) || s.plan_id || '—' }}
+          @if (s.origin; as o) {
+            <div class="text-xs mt-1 flex flex-wrap gap-2 items-center"><span class="badge badge-sm" [class]="o.reason === 'sale' ? 'badge-success' : o.reason === 'trial' ? 'badge-info' : 'badge-warning'">{{ 'so.r.' + o.reason | t }}</span>
+              <span class="opacity-70">{{ o.by }} · {{ i18n.date(o.at) }}</span>@if (o.note) { <span class="italic">“{{ o.note }}”</span> }
+              @if (o.overrides?.days || o.overrides?.hwid_limit != null || o.overrides?.traffic_gb != null) { <span class="opacity-60">⚙️ @if (o.overrides.days) { {{ o.overrides.days }} d } @if (o.overrides.hwid_limit != null) { · {{ o.overrides.hwid_limit }} 📱 } @if (o.overrides.traffic_gb != null) { · {{ o.overrides.traffic_gb || '∞' }} GB }</span> }</div>
+          }
         </p>
         <!-- Acceso del cliente: QR para escanear, enlace, mensaje con los pasos y envío por Telegram / correo / WhatsApp -->
         <div class="grid gap-4 sm:grid-cols-[auto_1fr] items-start border border-base-300 rounded-box p-3">
@@ -282,8 +318,20 @@ export class Subscriptions implements OnInit, OnDestroy {
     } catch { this.liveError.set(true); }
   }
 
+  // ---- Alta manual con motivo (venta / prueba / cortesía / compensación / reposición) ----
+  reasons = ['sale', 'trial', 'courtesy', 'compensation', 'replacement'];
+  payments = signal<any[]>([]);
+  selPlan = () => this.plans().find((p: any) => p.id === this.nf.plan_id) || null;
+  needsNote = () => ['courtesy', 'compensation', 'replacement'].includes(this.nf.reason);
+  expiryPreview = () => { const d = Number(this.nf.days || this.selPlan()?.duration_days || 0); return d > 0 ? this.i18n.day(new Date(Date.now() + d * 864e5)) : ''; };
+  canCreate = () => !!this.nf.plan_id && !!this.nf.reason && (this.nf.reason !== 'sale' || !!this.nf.payment_id) && (!this.needsNote() || String(this.nf.note || '').trim().length >= 3);
+  toggleSend(c: string) { this.nf.send = this.nf.send.includes(c) ? this.nf.send.filter((x: string) => x !== c) : [...this.nf.send, c]; }
+  async loadPayments() {
+    if (this.nf.reason !== 'sale') { this.payments.set([]); this.nf.payment_id = ''; return; }
+    try { const r: any = await this.api.get('/api/linkable-payments', { client_id: this.nf.client_id || undefined }); this.payments.set(r.payments || []); } catch { this.payments.set([]); }
+  }
   async openNew() {
-    this.nf = { plan_id: '', client_id: '', label: '', language: this.i18n.lang() };
+    this.nf = { reason: '', plan_id: '', client_id: '', label: '', language: this.i18n.lang(), days: '', hwid_limit: '', traffic_gb: '', note: '', payment_id: '', send: ['telegram', 'email'] };
     const p = await this.act.run(() => this.api.get('/api/plans'));
     if (!p) return;
     this.plans.set(p.plans.filter((x: any) => x.active));
@@ -291,9 +339,21 @@ export class Subscriptions implements OnInit, OnDestroy {
     this.newOpen.set(true);
   }
   async provision() {
-    const b = { ...this.nf, client_id: this.nf.client_id || undefined, label: this.nf.label || undefined };
+    const n = this.nf, num = (v: any) => (v === '' || v == null ? undefined : Number(v));
+    const b = { reason: n.reason, plan_id: n.plan_id, client_id: n.client_id || undefined, label: n.label || undefined, language: n.language, note: n.note || undefined,
+      payment_id: n.reason === 'sale' ? n.payment_id : undefined, days: num(n.days), hwid_limit: num(n.hwid_limit), traffic_gb: num(n.traffic_gb) };
+    const send = [...n.send];
+    const win = send.includes('whatsapp') && n.client_id ? window.open('', '_blank') : null; // antes de esperar: si no, el navegador la bloquea
     const r = await this.act.run(() => this.api.post('/api/subscriptions/provision', b), 'common.saved');
-    if (r) { this.newOpen.set(false); await this.refreshAll(); this.d.set(r.subscription); this.sync.set([]); this.hwid.set([]); }
+    if (!r) { win?.close(); return; }
+    this.newOpen.set(false); await this.refreshAll(); this.d.set(r.subscription); this.sync.set([]); this.hwid.set([]);
+    // Enviar el acceso por los canales elegidos (los que el cliente no tenga se saltan).
+    if (n.client_id) for (const c of send) {
+      try {
+        const x: any = await this.api.post(`/api/subscriptions/${r.subscription.id}/send`, { channel: c, lang: n.language });
+        if (c === 'whatsapp') { if (x?.wa_url) { if (win) win.location.href = x.wa_url; else window.open(x.wa_url, '_blank'); } else win?.close(); }
+      } catch { if (c === 'whatsapp') win?.close(); }
+    } else win?.close();
   }
   async openDetail(id: string) {
     this.sync.set([]); this.hwid.set([]); this.cancelDelete(); this.acc.set(null); this.accLang.set('');

@@ -65,6 +65,14 @@ const ONLINE_MS = 3 * 60000;
               <div><span class="opacity-60">{{ 'common.country' | t }} / {{ 'common.language' | t }}:</span> {{ c.country || '—' }} / {{ c.lang || '—' }}</div>
               <div><span class="opacity-60">{{ 'clients.source' | t }}:</span> {{ c.source || '—' }}</div>
               <div><span class="opacity-60">{{ 'cd.since' | t }}:</span> {{ i18n.date(c.createdAt) }}</div>
+              @if (c.preferred_channel) { <div><span class="opacity-60">💬 {{ 'cx.channel' | t }}:</span> {{ 'cx.ch.' + c.preferred_channel | t }}</div> }
+              @if (c.main_device) { <div><span class="opacity-60">📱 {{ 'cx.device' | t }}:</span> {{ 'cx.dev.' + c.main_device | t }}</div> }
+              @if (c.timezone) { <div><span class="opacity-60">🕒 {{ 'cx.tz' | t }}:</span> {{ c.timezone }}</div> }
+              <div class="flex flex-wrap gap-1 my-1">
+                <span class="badge badge-sm" [class]="c.terms_accepted_at ? 'badge-success' : 'badge-warning'" [title]="c.terms_accepted_at ? i18n.date(c.terms_accepted_at) : ''">{{ (c.terms_accepted_at ? 'cx.termsYes' : 'cx.termsNo') | t }}</span>
+                <span class="badge badge-sm" [class]="c.marketing_opt_out ? 'badge-ghost' : 'badge-info'">{{ (c.marketing_opt_out ? 'cx.mktNo' : 'cx.mktYes') | t }}</span>
+                @if (c.billing?.doc_type) { <span class="badge badge-sm badge-outline">🧾 {{ c.billing.doc_type }} {{ c.billing.doc_number }}</span> }
+              </div>
               <div><span class="opacity-60">{{ 'cd.registered' | t }}:</span> {{ c.registered_at ? i18n.date(c.registered_at) : ('cd.notRegistered' | t) }}</div>
               <div class="flex flex-wrap items-center gap-2 mt-1"><span class="opacity-60">{{ 'pa.webAccess' | t }}:</span>
                 <span class="badge badge-sm" [class]="!c.portal_status?.enabled ? 'badge-ghost' : c.portal_status.must_change ? 'badge-warning' : 'badge-success'">{{ (!c.portal_status?.enabled ? 'pa.none' : c.portal_status.must_change ? 'pa.pending' : 'pa.active') | t }}</span>

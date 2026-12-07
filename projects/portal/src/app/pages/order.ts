@@ -54,6 +54,15 @@ const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
               <p class="text-xs opacity-70">{{ 'ord.autoNote' | t }}</p>
             } @else {
               @if (o.state_effective === 'verifying') { <div class="alert alert-info text-sm">⏳ {{ 'ord.sent' | t }}</div> }
+              @if (o.provisional; as pv) {
+                <div class="alert alert-success text-sm"><div>
+                  <b>🟢 {{ (pv.tier === 'full' ? 'prov.full' : 'prov.trial') | t }}</b>
+                  <div>{{ 'prov.until' | t }} {{ i18n.date(pv.expires_at) }}@if (pv.devices) { · {{ i18n.t('prov.devices').replace('{n}', '' + pv.devices) }} }</div>
+                  <div class="text-xs opacity-80">{{ 'prov.note' | t }}</div>
+                </div></div>
+                @if (pv.mode !== 'keep') { <a class="btn btn-primary" routerLink="/">{{ 'ord.goVpn' | t }}</a> }
+              }
+              @if (o.proof_receipt) { <a class="btn btn-outline btn-sm" [href]="'/api/portal/orders/' + o.id + '/receipt?kind=proof'">📄 {{ 'prov.receipt' | t }}</a> }
               <div class="space-y-2">
                 <div class="font-semibold">{{ (o.evidence_file ? 'ord.replace' : 'ord.upload') | t }}</div>
                 <p class="text-xs opacity-70">{{ 'ord.uploadHint' | t }}</p>

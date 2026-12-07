@@ -28,6 +28,7 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
       <input class="input input-bordered input-sm w-44" [placeholder]="'common.search' | t" [ngModel]="q()" (ngModelChange)="q.set($event)" />
       <button class="btn btn-sm" [class.btn-warning]="state() === 'verifying'" (click)="state.set(state() === 'verifying' ? '' : 'verifying')">{{ 'pay.attention' | t }} <span class="badge badge-sm">{{ pending() }}</span></button>
       <button class="btn btn-sm" (click)="load()">{{ 'common.refresh' | t }}</button>
+      @if (canPolicy()) { <button class="btn btn-sm" (click)="openPolicy()">⚙️ {{ 'pol.btn' | t }}</button> }
       @if (canNew()) { <button class="btn btn-primary btn-sm" (click)="openNew()">+ {{ 'pay.new' | t }}</button> }
     </div>
 
@@ -43,7 +44,10 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
               <td class="whitespace-nowrap font-medium">{{ p.amount }} {{ p.currency }}</td>
               <td>{{ nm(p.method_snapshot?.names) || p.method_id }}@if (p.gateway) { <span class="badge badge-outline badge-xs ms-1">{{ 'meth.automatic' | t }}</span> }</td>
               <td class="whitespace-nowrap"><span class="badge" [class]="badge(p.state_effective)">{{ 'st.' + p.state_effective | t }}</span>
-                @if (p.state === 'paid' && p.fulfillment !== 'done') { <span class="badge ms-1" [class]="fbadge(p.fulfillment)">{{ 'ful.' + p.fulfillment | t }}</span> }</td>
+                @if (p.state === 'paid' && p.fulfillment !== 'done') { <span class="badge ms-1" [class]="fbadge(p.fulfillment)">{{ 'ful.' + p.fulfillment | t }}</span> }
+                @if (p.review?.alerts?.length) { <span class="badge badge-error badge-sm ms-1" [title]="alertsText(p)">⚠️ {{ p.review.alerts.length }}</span> }
+                @if (p.provisional?.state === 'active') { <span class="badge badge-info badge-sm ms-1" [title]="'pay.prov' | t">⏳ {{ p.provisional.tier === 'full' ? ('pay.provFull' | t) : p.provisional.hours + ('pay.provHours' | t) }}</span> }
+                @if (p.state_effective === 'verifying') { <div class="text-xs opacity-60 mt-0.5">{{ 'pay.waiting' | t }} {{ waited(p) }}</div> }</td>
             </tr>
           } @empty { <tr><td colspan="6" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }
         </tbody>
@@ -64,6 +68,19 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
           @if (p.reference) { <dt class="opacity-60">{{ 'pay.reference' | t }}</dt><dd class="mono break-all">{{ p.reference }}</dd> }
           @if (p.evidence_file) { <dt class="opacity-60">{{ 'pay.proof' | t }}</dt><dd><a class="link" [href]="'/api/payments/' + p.id + '/proof'" target="_blank" rel="noopener">📎 {{ 'pay.viewProof' | t }} ({{ p.evidence_file.mime === 'application/pdf' ? 'PDF' : 'img' }}, {{ (p.evidence_file.size / 1024) | number: '1.0-0' }} KB)</a></dd> }
           @if (p.evidence_url) { <dt class="opacity-60">{{ 'pay.evidence' | t }}</dt><dd><a class="link" [href]="p.evidence_url" target="_blank" rel="noopener noreferrer">{{ p.evidence_url }}</a></dd> }
+          @if (p.review?.alerts?.length) {
+            <dt class="opacity-60">{{ 'pay.alerts' | t }}</dt><dd>@for (a of p.review.alerts; track $index) { <div class="text-error">⚠️ {{ 'pay.al.' + a.code | t }}@if (a.payment_id) { <span class="mono text-xs"> · {{ a.payment_id.slice(0, 8) }}</span> }@if (a.same_client === false) { <span class="text-xs"> ({{ 'pay.otherClient' | t }})</span> }@if (a.same_client === true) { <span class="text-xs opacity-70"> ({{ 'pay.sameClient' | t }})</span> }</div> }</dd>
+          }
+          @if (p.provisional) {
+            <dt class="opacity-60">{{ 'pay.prov' | t }}</dt><dd>{{ p.provisional.tier === 'full' ? ('pay.provFull' | t) : ('pay.provTrial' | t) + ': ' + p.provisional.hours + ' ' + ('pay.provHours' | t) + ' · ' + p.provisional.devices + ' ' + ('pay.provDevices' | t) }}
+              <span class="badge badge-sm ms-1" [class.badge-info]="p.provisional.state === 'active'" [class.badge-success]="p.provisional.state === 'confirmed'" [class.badge-error]="p.provisional.state === 'revoked'">{{ 'pay.prov.' + p.provisional.state | t }}</span>
+              <div class="text-xs opacity-60">{{ i18n.date(p.provisional.at) }}</div></dd>
+          }
+          @if (p.provisional_error && !p.provisional) { <dt class="opacity-60">{{ 'pay.prov' | t }}</dt><dd class="text-warning text-xs">{{ 'pay.provError' | t }}: {{ p.provisional_error }}</dd> }
+          @if (p.client?.proof_rejections) { <dt class="opacity-60">{{ 'pay.rejections' | t }}</dt><dd class="text-warning">{{ p.client.proof_rejections }}</dd> }
+          @if ((p.reference || p.evidence_file?.sha256) && (p.state === 'verifying' || p.state === 'paid' || p.state === 'rejected') && !p.gateway) {
+            <dt class="opacity-60">{{ 'pay.proofReceipt' | t }}</dt><dd><a class="btn btn-xs" [href]="'/api/receipts/proof/' + p.id + '/pdf'">📄 {{ 'pay.proofReceiptDl' | t }}</a></dd>
+          }
           @if (p.gateway?.url) { <dt class="opacity-60">{{ 'pay.gatewayLink' | t }}</dt><dd><a class="link break-all" [href]="p.gateway.url" target="_blank" rel="noopener noreferrer">{{ p.gateway.provider }}</a></dd> }
           @if (p.renew_mode === 'keep' || p.renew_mode === 'replace') { <dt class="opacity-60">{{ 'pay.mode' | t }}</dt><dd>{{ (p.renew_mode === 'keep' ? 'pay.modeKeep' : 'pay.modeReplace') | t }}@if (p.replaces_subscription_id) { <span class="opacity-60"> · {{ 'pay.replaces' | t }} <span class="mono">{{ p.replaces_subscription_id.slice(0, 8) }}</span></span> }</dd> }
           @if (p.carryover_days) { <dt class="opacity-60">{{ 'pay.carryover' | t }}</dt><dd>+{{ p.carryover_days }} {{ 'common.days' | t }}</dd> }
@@ -95,6 +112,27 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
           @if (canEdit() && p.state === 'paid' && p.fulfillment !== 'done' && p.fulfillment !== 'processing') { <button class="btn btn-primary" (click)="retry(p)">{{ 'pay.retry' | t }}</button> }
           @if (canEdit() && p.gateway && (p.state === 'pending' || p.state === 'verifying')) { <button class="btn" (click)="gwCheck(p)">🔄 {{ 'pay.gwCheck' | t }}</button> }
         </div>
+      </div></div>
+    }
+
+    @if (pol(); as po) {
+      <div class="modal modal-open" (click)="pol.set(null)"><div class="modal-box max-w-xl" (click)="$event.stopPropagation()">
+        <h3 class="font-bold text-lg mb-1">{{ 'pol.title' | t }}</h3>
+        <p class="text-xs opacity-70 mb-3">{{ 'pol.hint' | t }}</p>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label class="label cursor-pointer justify-start gap-2 sm:col-span-2"><input type="checkbox" class="toggle toggle-success toggle-sm" [(ngModel)]="po.enabled" /><span class="label-text">{{ 'pol.enabled' | t }}</span></label>
+          <label class="form-control"><span class="label-text">{{ 'pol.newHours' | t }}</span><input type="number" min="1" max="72" class="input input-bordered" [(ngModel)]="po.new_hours" [disabled]="!po.enabled" /></label>
+          <label class="form-control"><span class="label-text">{{ 'pol.newDevices' | t }}</span><input type="number" min="1" max="10" class="input input-bordered" [(ngModel)]="po.new_devices" [disabled]="!po.enabled" /></label>
+          <label class="label cursor-pointer justify-start gap-2 sm:col-span-2"><input type="checkbox" class="toggle toggle-sm" [(ngModel)]="po.trusted_full" [disabled]="!po.enabled" /><span class="label-text">{{ 'pol.trustedFull' | t }}</span></label>
+          <label class="form-control"><span class="label-text">{{ 'pol.maxRej' | t }}</span><input type="number" min="1" max="20" class="input input-bordered" [(ngModel)]="po.max_rejections" /></label>
+          <div class="sm:col-span-2"><div class="label-text mb-1">{{ 'pol.requireRef' | t }}</div>
+            <div class="flex flex-wrap gap-x-4 gap-y-1">@for (ty of manualTypes; track ty) { <label class="label cursor-pointer gap-2 py-0"><input type="checkbox" class="checkbox checkbox-sm" [checked]="po.require_reference.includes(ty)" (change)="toggleIn(po.require_reference, ty)" /><span class="label-text text-sm">{{ 'mt.' + ty | t }}</span></label> }</div></div>
+          @if (polMethods().length) {
+            <div class="sm:col-span-2"><div class="label-text mb-1">{{ 'pol.disabledMethods' | t }}</div>
+              <div class="flex flex-wrap gap-x-4 gap-y-1">@for (m of polMethods(); track m.id) { <label class="label cursor-pointer gap-2 py-0"><input type="checkbox" class="checkbox checkbox-sm" [checked]="po.disabled_methods.includes(m.id)" (change)="toggleIn(po.disabled_methods, m.id)" /><span class="label-text text-sm">{{ nm(m.names) || m.id }}</span></label> }</div></div>
+          }
+        </div>
+        <div class="modal-action"><button class="btn" (click)="pol.set(null)">{{ 'common.cancel' | t }}</button><button class="btn btn-primary" (click)="savePolicy(po)">{{ 'common.save' | t }}</button></div>
       </div></div>
     }
 
@@ -139,6 +177,28 @@ export class Payments implements OnInit, OnDestroy {
   state = signal(''); q = signal(''); detail = signal<any>(null); modal = signal(false); rejecting = signal(false); reason = signal('');
   f: any = blank();
   canEdit = () => this.auth.can('payments', 'update');
+  canPolicy = () => this.auth.can('settings/payment-methods', 'update');
+  manualTypes = ['bank_transfer', 'card', 'mobile_wallet', 'cash', 'crypto_wallet', 'binance_pay', 'bybit_pay', 'sbp', 'other'];
+  pol = signal<any>(null); polMethods = signal<any[]>([]);
+  alertsText = (p: any) => (p.review?.alerts || []).map((a: any) => this.i18n.t('pay.al.' + a.code)).join(' · ');
+  /** Tiempo desde que el cliente envió el comprobante (última vez que pasó a «verificando»). */
+  waited = (p: any) => {
+    const v = [...(p.states || [])].reverse().find((s: any) => s.state === 'verifying');
+    const m = Math.max(0, Math.round((Date.now() - new Date((v && v.at) || p.updatedAt).getTime()) / 60000));
+    return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`;
+  };
+  toggleIn(arr: string[], v: string) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); }
+  async openPolicy() {
+    const [r, me] = await this.act.run(() => Promise.all([this.api.get('/api/proof-policy'), this.api.get('/api/payment-methods').catch(() => null)])) || [];
+    if (!r) return;
+    this.polMethods.set(((me && me.methods) || []).filter((m: any) => this.manualTypes.includes(m.type)));
+    this.pol.set({ ...r.policy, require_reference: [...(r.policy.require_reference || [])], disabled_methods: [...(r.policy.disabled_methods || [])] });
+  }
+  async savePolicy(po: any) {
+    const b = { enabled: po.enabled, new_hours: Number(po.new_hours), new_devices: Number(po.new_devices), trusted_full: po.trusted_full, max_rejections: Number(po.max_rejections), require_reference: po.require_reference, disabled_methods: po.disabled_methods };
+    const r = await this.act.run(() => this.api.put('/api/proof-policy', b), 'common.saved');
+    if (r) this.pol.set(null);
+  }
   canNew = () => this.auth.can('payments', 'create') && this.auth.can('clients', 'view') && this.auth.can('settings/plans', 'view') && this.auth.can('settings/payment-methods', 'view');
   badge = (s: string) => BADGE[s] || 'badge-ghost';
   fbadge = (s: string) => FBADGE[s] || 'badge-ghost';
@@ -174,7 +234,7 @@ export class Payments implements OnInit, OnDestroy {
   }
   /** Actualización silenciosa: no muestra loader ni toca formularios abiertos. */
   private async refresh() {
-    if (document.hidden || this.modal() || this.rejecting()) return;
+    if (document.hidden || this.modal() || this.rejecting() || this.pol()) return;
     const r = await this.api.get('/api/payments', { limit: '500' }).catch(() => null);
     if (!r) return;
     this.list.set(r.payments);
