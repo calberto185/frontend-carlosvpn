@@ -30,6 +30,8 @@ const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
             @if (o.fulfillment === 'done') {
               <div class="alert alert-success">✅ {{ 'ord.paid' | t }}</div>
               <a class="btn btn-primary" routerLink="/">{{ 'ord.goVpn' | t }}</a>
+              <a class="btn btn-outline" [href]="'/api/portal/orders/' + o.id + '/receipt'">📄 {{ 'rcpt.download' | t }}</a>
+              <p class="text-xs opacity-60">🔏 {{ 'rcpt.hint' | t }}</p>
             } @else { <div class="alert alert-info"><span class="loading loading-spinner loading-sm"></span> {{ 'ord.processing' | t }}</div> }
           }
           @case ('rejected') {
