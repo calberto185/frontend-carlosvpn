@@ -98,7 +98,7 @@ export const zh: Record<Key, string> = {
   'meth.qr': '二维码链接（https）',
   'meth.sort': '排序',
   'meth.notReady': '服务器缺少密钥',
-  'meth.gatewayHint': '该网关的密钥在服务器的 .env 中配置，绝不通过浏览器。',
+  'meth.gatewayHint': '该网关的密钥在“目录 → ⚡ 支付网关”中设置（加密保存）。这里只需设置名称、国家和说明；付款会自动确认。',
   'mt.bank_transfer': '银行转账',
   'mt.card': '银行卡',
   'mt.mobile_wallet': '手机钱包（Yape、Plin、bKash…）',

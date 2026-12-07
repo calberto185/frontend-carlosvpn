@@ -98,7 +98,7 @@ export const ar: Record<Key, string> = {
   'meth.qr': 'رابط رمز QR (https)',
   'meth.sort': 'الترتيب',
   'meth.notReady': 'المفتاح غير مُعدّ على الخادم',
-  'meth.gatewayHint': 'تُضبط مفاتيح هذه البوابة في ملف .env على الخادم، وليس من المتصفح.',
+  'meth.gatewayHint': 'تُضبط مفاتيح هذه البوابة في الكتالوج ← ⚡ بوابات الدفع (تُحفظ مشفرة). هنا تحدد الاسم والدول والتعليمات فقط؛ ويتأكد الدفع تلقائيًا.',
   'mt.bank_transfer': 'تحويل مصرفي',
   'mt.card': 'بطاقة',
   'mt.mobile_wallet': 'محفظة جوال (Yape, Plin, bKash…)',
