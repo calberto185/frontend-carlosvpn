@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Api } from '../core/api';
 import { Session } from '../core/session';
@@ -10,7 +11,7 @@ const ONLINE_MS = 3 * 60000;
 // y la ventana «Conectar» con el QR, el enlace, el botón para añadirla a Happ y las descargas.
 @Component({
   selector: 'p-vpn',
-  imports: [TPipe],
+  imports: [TPipe, RouterLink],
   template: `
     <div class="flex items-center gap-2 mb-3">
       <h1 class="text-2xl grow">{{ 'vpn.hello' | t }}, {{ s.me()?.client?.name }}</h1>
@@ -69,7 +70,7 @@ const ONLINE_MS = 3 * 60000;
         <ol class="text-sm list-decimal ms-5 space-y-1 mb-3">
           <li>{{ 'vpn.step1' | t }}</li><li>{{ 'vpn.step2' | t }}</li><li>{{ 'vpn.step3' | t }}</li>
         </ol>
-        <a class="btn btn-primary w-full mb-2" [href]="a.apps_url">📲 {{ 'vpn.appsPage' | t }}</a>
+        <a class="btn btn-primary w-full mb-2" routerLink="/aplicaciones" (click)="access.set(null)">📲 {{ 'vpn.appsPage' | t }}</a>
         <button class="btn btn-outline w-full mb-3" (click)="openHapp(a.happ)">⚡ {{ 'vpn.addHapp' | t }}</button>
         <div class="text-center"><img [src]="a.qr" alt="QR" class="w-56 h-56 mx-auto bg-white rounded" /><div class="text-xs opacity-60 mt-1">{{ 'vpn.qrHint' | t }}</div></div>
         <div class="flex gap-2 mt-3"><code class="mono text-xs bg-base-200 rounded p-2 grow break-all">{{ a.url }}</code><button class="btn btn-sm" (click)="copy(a.url)">{{ copied() ? '✓' : ('vpn.copy' | t) }}</button></div>
