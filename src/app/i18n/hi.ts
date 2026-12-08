@@ -1666,6 +1666,8 @@ export const hi: Record<Key, string> = {
   "ipr.copy": "Copy key",
   "ipr.saved": "I saved it",
   "ipr.newKeyAsk": "Generate a new key? The previous one stops working.",
+  "plans.inUse": "This plan can't be deleted: {s} active subscription(s) and {o} open order(s) use it. Revoke or delete those subscriptions (Subscriptions, “Plan” column) and reject the orders; or, to keep them, deactivate and hide the plan.",
+  "plans.deleteAsk": "Delete plan “{id}”? It has {p} payment(s) in history: those payments and their receipts are kept. This can't be undone.",
   "gw.binancepay.name": "Binance Pay",
   "gw.mercadopago.name": "Mercado Pago",
   "gw.nowpayments.name": "NOWPayments",
