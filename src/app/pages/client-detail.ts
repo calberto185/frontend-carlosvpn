@@ -40,6 +40,11 @@ const ONLINE_MS = 3 * 60000;
         <div class="flex gap-2">
           <button class="btn btn-sm btn-ghost" (click)="load(true)">↻ {{ 'cd.refresh' | t }}</button>
           @if (auth.can('clients', 'update') && !c.erased) { <a class="btn btn-sm" [routerLink]="['/clients']" [queryParams]="{ edit: c.id }">✏️ {{ 'cd.edit' | t }}</a> }
+          @if (auth.can('clients', 'update') && !c.erased) {
+            @if (c.state === 'bloqueado' || c.state === 'suspendido') { <button class="btn btn-sm btn-success" (click)="setState('activo')">▶️ {{ 'ses.reactivate' | t }}</button> }
+            @if (c.state !== 'suspendido' && c.state !== 'bloqueado') { <button class="btn btn-sm btn-warning btn-outline" (click)="setState('suspendido')">⏸ {{ 'ses.suspend' | t }}</button> }
+            @if (c.state !== 'bloqueado') { <button class="btn btn-sm btn-error btn-outline" (click)="setState('bloqueado')">⛔ {{ 'ses.block' | t }}</button> }
+          }
           @if (auth.can('clients', 'delete') && !c.erased) { <button class="btn btn-sm btn-ghost text-error" (click)="askDelete()">🗑 {{ 'common.delete' | t }}</button> }
         </div>
       </div>
@@ -59,6 +64,19 @@ const ONLINE_MS = 3 * 60000;
       @switch (tab()) {
         @case ('summary') {
           <div class="grid gap-4 lg:grid-cols-2">
+            <div class="card bg-base-100 shadow lg:col-span-2"><div class="card-body p-4 text-sm gap-2">
+              <div class="flex flex-wrap items-center gap-2"><h2 class="font-semibold grow">🔐 {{ 'ses.title' | t }} ({{ sessions().length }})</h2>
+                <button class="btn btn-ghost btn-xs" (click)="loadSessions()">↻</button>
+                @if (auth.can('clients', 'update') && sessions().length) { <button class="btn btn-xs btn-warning" (click)="closeAllSessions()">🔌 {{ 'ses.closeClient' | t }}</button> }</div>
+              @for (x of sessions(); track x.id) {
+                <div class="flex flex-wrap items-center gap-2 bg-base-200 rounded px-2 py-1">
+                  <span class="badge badge-xs" [class]="x.online ? 'badge-success' : 'badge-ghost'"></span>
+                  <span class="font-medium">{{ x.device }}</span><span class="opacity-60 mono text-xs">{{ x.ip || '—' }}</span>
+                  <span class="opacity-60 text-xs grow">{{ 'ses.since' | t }} {{ i18n.date(x.created_at) }} · {{ 'ses.lastSeen' | t }} {{ i18n.date(x.last_seen) }}</span>
+                  @if (auth.can('clients', 'update')) { <button class="btn btn-ghost btn-xs text-error" (click)="closeSession(x)">✕ {{ 'ses.close' | t }}</button> }
+                </div>
+              } @empty { <div class="opacity-60">{{ 'ses.none' | t }}</div> }
+            </div></div>
             <div class="card bg-base-100 shadow"><div class="card-body p-4 text-sm gap-1">
               <h2 class="font-semibold mb-1">{{ 'cd.contact' | t }}</h2>
               <div><span class="opacity-60">{{ 'common.email' | t }}:</span> {{ c.email || '—' }}</div>
@@ -186,6 +204,26 @@ export class ClientDetail implements OnInit, OnDestroy {
   private rt = inject(Realtime); private sub: Subscription | null = null; private soon: ReturnType<typeof setTimeout> | null = null;
   private api = inject(Api); private act = inject(Act); private route = inject(ActivatedRoute); private router = inject(Router);
   auth = inject(Auth); i18n = inject(I18n);
+  sessions = signal<any[]>([]);
+  async loadSessions() { try { this.sessions.set((await this.api.get(`/api/clients/${this.id}/sessions`)).sessions || []); } catch { this.sessions.set([]); } }
+  async closeSession(x: any) {
+    const r = await this.act.run(() => this.api.delete(`/api/clients/${this.id}/sessions/${x.id}`), 'ses.closed');
+    if (r) this.loadSessions();
+  }
+  async closeAllSessions() {
+    if (!confirm(this.i18n.t('ses.closeClientAsk').replace('{name}', this.d()?.client?.name || ''))) return;
+    const r = await this.act.run(() => this.api.post(`/api/clients/${this.id}/sessions/close`, {}), 'ses.closed');
+    if (r) this.loadSessions();
+  }
+  // Suspender (pausa la VPN; puede entrar a mivpn a pagar), bloquear (pausa la VPN y lo saca de mivpn) o reactivar.
+  async setState(state: string) {
+    if (!confirm(this.i18n.t('ses.ask.' + state).replace('{name}', this.d()?.client?.name || ''))) return;
+    const r: any = await this.act.run(() => this.api.patch(`/api/clients/${this.id}`, { state }), 'common.saved');
+    if (!r) return;
+    const e = r.effect;
+    if (e && e.panel_failed) alert(this.i18n.t('ses.panelFailed'));
+    await this.load(true); await this.loadSessions();
+  }
   del = signal<any>(null); confirmName = ''; revoke = false;
   tn = (k: string, n: number) => this.i18n.t(k).replace('{n}', String(n));
   canConfirm = (u: any, name: string) => this.confirmName.trim().toLowerCase() === String(name || '').trim().toLowerCase() && !u.verifying && (!u.active_subscriptions || this.revoke || u.empty);
@@ -210,7 +248,7 @@ export class ClientDetail implements OnInit, OnDestroy {
     this.id = this.route.snapshot.paramMap.get('id') || '';
     const t = this.route.snapshot.queryParamMap.get('tab') as Tab | null;
     if (t && this.tabs.some((x) => x.k === t)) this.tab.set(t);
-    this.load();
+    this.load(); this.loadSessions();
     // Mensajes nuevos de este cliente: se actualizan los contadores de la ficha (el chat se actualiza solo).
     this.sub = this.rt.events.subscribe((e) => {
       if (e.client_id !== this.id || (e.type !== 'message' && e.type !== 'conversation')) return;

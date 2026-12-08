@@ -59,7 +59,8 @@ const GB = 1024 ** 3;
                 @if (panelMismatch(s, l); as ps) { <div class="text-xs text-warning mt-1">{{ 'subs.panelStatus' | t }}: {{ ps }}</div> }
               </td>
               <td class="whitespace-nowrap" [class.text-error]="s.phase === 'expired' || s.phase === 'grace'">
-                <div>{{ i18n.day(s.expires_at) }}</div><div class="text-xs opacity-60">{{ rel(s.expires_at) }}</div>
+                <div>{{ i18n.day(s.expires_at) }} <span class="text-xs opacity-60">{{ hm(s.expires_at) }}</span></div><div class="text-xs opacity-60">{{ rel(s.expires_at) }}</div>
+                @if (l?.panel_expire_at) { <div class="text-xs" [class.text-warning]="l.expire_mismatch" [class.opacity-60]="!l.expire_mismatch" [title]="'exp.panelHelp' | t">@if (l.expire_mismatch) { ⚠️ } {{ 'exp.panel' | t }}: {{ i18n.date(l.panel_expire_at) }}</div> }
               </td>
               <td class="min-w-36">
                 @if (l) {
@@ -141,7 +142,7 @@ const GB = 1024 ** 3;
         }
         <p class="text-sm opacity-70 mb-3">
           @if (row?.client) { {{ contact(row.client) }} · }
-          {{ s.label || '—' }} · {{ 'subs.expires' | t }}: {{ i18n.day(s.expires_at) }} ({{ rel(s.expires_at) }}) · {{ 'subs.plan' | t }}: {{ planName(row?.plan) || s.plan_id || '—' }}
+          {{ s.label || '—' }} · {{ 'subs.expires' | t }}: {{ i18n.date(s.expires_at) }} ({{ rel(s.expires_at) }}) · {{ 'subs.plan' | t }}: {{ planName(row?.plan) || s.plan_id || '—' }}
           @if (s.limits?.hwid_limit != null || s.limits?.traffic_gb != null) { <div class="text-xs mt-1"><span class="badge badge-sm badge-outline">⚙️ @if (s.limits.hwid_limit != null) { {{ s.limits.hwid_limit }} 📱 } @if (s.limits.traffic_gb != null) { · {{ s.limits.traffic_gb || '∞' }} GB }</span></div> }
           @if (s.admin_note) { <div class="text-xs mt-1 italic opacity-80">📝 {{ s.admin_note }}</div> }
           @if (s.edits?.length) { <details class="text-xs mt-1"><summary class="cursor-pointer opacity-70">✏️ {{ 'subs.edits' | t }} ({{ s.edits.length }})</summary>
@@ -189,23 +190,29 @@ const GB = 1024 ** 3;
 
         <h4 class="font-semibold mt-4 mb-1">{{ 'subs.inPanel' | t }} <span class="text-xs font-normal opacity-60">· {{ 'subs.live' | t }}</span></h4>
         <div class="overflow-x-auto"><table class="table table-xs">
-          <thead><tr><th>{{ 'subs.panels' | t }}</th><th>{{ 'subs.panelStatus' | t }}</th><th>{{ 'subs.colTraffic' | t }}</th><th>{{ 'subs.lifetime' | t }}</th><th>{{ 'subs.colLast' | t }}</th><th>{{ 'subs.colApp' | t }}</th><th>{{ 'subs.devicesLimit' | t }}</th></tr></thead>
+          <thead><tr><th>{{ 'subs.panels' | t }}</th><th>{{ 'subs.panelStatus' | t }}</th><th>{{ 'exp.col' | t }}</th><th>{{ 'subs.colTraffic' | t }}</th><th>{{ 'subs.lifetime' | t }}</th><th>{{ 'subs.colLast' | t }}</th><th>{{ 'subs.colApp' | t }}</th><th>{{ 'subs.devicesLimit' | t }}</th></tr></thead>
           <tbody>
             @for (a of l?.accounts || []; track a.panel_id) {
               <tr>
                 <td>{{ a.panel_id }}</td>
                 @if (a.found) {
                   <td>{{ a.status }}</td>
+                  <td class="whitespace-nowrap" [class.text-warning]="l?.expire_mismatch">{{ a.expire_at ? i18n.date(a.expire_at) : '—' }}</td>
                   <td class="whitespace-nowrap">{{ bytes(a.used_bytes) }} / {{ a.limit_bytes ? bytes(a.limit_bytes) : '∞' }}</td>
                   <td>{{ bytes(a.lifetime_bytes) }}</td>
                   <td class="whitespace-nowrap">{{ a.online_at ? rel(a.online_at) : ('subs.never' | t) }}@if (a.last_node) { · {{ a.last_node }} }</td>
                   <td class="max-w-48 truncate" [title]="a.user_agent || ''">{{ a.user_agent || '—' }}@if (a.sub_opened_at) { · {{ rel(a.sub_opened_at) }} }</td>
                   <td>{{ a.hwid_limit ?? '—' }}</td>
-                } @else { <td colspan="6" class="text-warning">{{ (a.unavailable ? 'subs.panelDown' : 'subs.notInPanel') | t }}</td> }
+                } @else { <td colspan="7" class="text-warning">{{ (a.unavailable ? 'subs.panelDown' : 'subs.notInPanel') | t }}</td> }
               </tr>
             } @empty { <tr><td colspan="7" class="opacity-60">…</td></tr> }
           </tbody>
         </table></div>
+        @if (l?.panel_expire_expected) { <div class="text-xs opacity-70 mt-1">{{ 'exp.expected' | t }}: {{ i18n.date(l.panel_expire_expected) }} ({{ 'exp.graceNote' | t }})</div> }
+        @if (l?.expire_mismatch) {
+          <div class="alert alert-warning text-sm mt-2 py-2">⚠️ {{ 'exp.mismatch' | t }}
+            @if (auth.can('subscriptions', 'update')) { <button class="btn btn-xs" (click)="syncExpiry(s)">🔄 {{ 'exp.sync' | t }}</button> }</div>
+        }
 
         @if (auth.can('subscriptions', 'update') && s.status !== 'revoked') {
           @if (editF(); as e) {
@@ -337,6 +344,11 @@ export class Subscriptions implements OnInit, OnDestroy {
   }
   ngOnDestroy() { if (this.timer) clearInterval(this.timer); }
   togglePause() { this.paused.update((v) => !v); if (!this.paused()) this.loadLive(true); }
+  hm = (v: any) => (v ? new Date(v).toLocaleTimeString(this.i18n.lang(), { hour: '2-digit', minute: '2-digit' }) : '');
+  async syncExpiry(s: any) {
+    const r: any = await this.act.run(() => this.api.post(`/api/subscriptions/${s.id}/sync-expiry`, {}), 'common.saved');
+    if (r) { if (r.failed) alert(this.i18n.t('ses.panelFailed')); await this.loadLive(true); }
+  }
   async refreshAll() { await this.load(); await this.loadLive(true); }
   async load() { const r = await this.act.run(() => this.api.get('/api/subscriptions')); if (r) this.list.set(r.subscriptions); }
   // En segundo plano: sin barra de carga ni avisos; si falla, el punto se pone rojo.

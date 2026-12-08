@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../core/api';
@@ -25,6 +25,8 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
       <select class="select select-bordered select-sm" [(ngModel)]="stage" (change)="load()"><option value="">{{ 'clients.stage' | t }}: {{ 'common.all' | t }}</option>@for (s of stages; track s) { <option [value]="s">{{ 'stage.' + s | t }}</option> }</select>
       <select class="select select-bordered select-sm" [(ngModel)]="state" (change)="load()"><option value="">{{ 'clients.state' | t }}: {{ 'common.all' | t }}</option>@for (s of states; track s) { <option [value]="s">{{ 'cstate.' + s | t }}</option> }</select>
       <button class="btn btn-sm" (click)="load()">{{ 'common.search' | t }}</button>
+      <label class="label cursor-pointer gap-2"><input type="checkbox" class="toggle toggle-success toggle-sm" [(ngModel)]="onlyIn" /><span class="label-text">🟢 {{ 'ses.onlyIn' | t }} ({{ inCount() }})</span></label>
+      @if (auth.can('clients', 'update') && inCount()) { <button class="btn btn-sm btn-outline btn-warning" (click)="closeEveryone()">🔌 {{ 'ses.closeAll' | t }}</button> }
       @if (auth.can('clients', 'delete')) {
         <label class="label cursor-pointer gap-2 ms-auto"><input type="checkbox" class="toggle toggle-sm" [(ngModel)]="erased" (change)="sel.clear(); load()" /><span class="label-text">🧹 {{ 'del.showErased' | t }}</span></label>
         @if (sel.size) { <button class="btn btn-sm btn-error" (click)="bulkDelete()">🗑 {{ tn('del.bulkBtn', sel.size) }}</button> }
@@ -32,9 +34,9 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
     </div>
     <div class="overflow-x-auto bg-base-100 rounded-box shadow">
       <table class="table">
-        <thead><tr>@if (bulk()) { <th class="w-8"><input type="checkbox" class="checkbox checkbox-sm" [checked]="sel.size && sel.size === list().length" (change)="toggleAll($event)" /></th> }<th>{{ 'common.name' | t }}</th><th>{{ 'clients.stage' | t }}</th><th>{{ 'clients.state' | t }}</th><th>{{ 'common.tags' | t }}</th><th>{{ 'clients.whatsapp' | t }}</th></tr></thead>
+        <thead><tr>@if (bulk()) { <th class="w-8"><input type="checkbox" class="checkbox checkbox-sm" [checked]="sel.size && sel.size === list().length" (change)="toggleAll($event)" /></th> }<th>{{ 'common.name' | t }}</th><th>{{ 'clients.stage' | t }}</th><th>{{ 'clients.state' | t }}</th><th>{{ 'common.tags' | t }}</th><th>{{ 'clients.whatsapp' | t }}</th><th>mivpn</th></tr></thead>
         <tbody>
-          @for (c of list(); track c.id) {
+          @for (c of rows(); track c.id) {
             <tr class="hover cursor-pointer" (click)="detail(c.id)">
               @if (bulk()) { <td (click)="$event.stopPropagation()"><input type="checkbox" class="checkbox checkbox-sm" [checked]="sel.has(c.id)" (change)="toggle(c.id)" /></td> }
               <td><div class="font-medium">{{ c.name }}</div><div class="text-xs opacity-60">{{ c.email }}</div></td>
@@ -42,8 +44,12 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
               <td><span class="badge" [class]="c.state === 'activo' ? 'badge-success' : c.state === 'bloqueado' ? 'badge-error' : c.state === 'suspendido' ? 'badge-warning' : 'badge-ghost'">{{ 'cstate.' + c.state | t }}</span></td>
               <td>@for (t of c.tags; track t) { <span class="badge badge-sm me-1">{{ t }}</span> }</td>
               <td class="text-sm">{{ c.whatsapp || '—' }}</td>
+              <td class="whitespace-nowrap text-sm">@if (ses()[c.id]; as x) {
+                <span class="badge badge-sm" [class]="x.online ? 'badge-success' : 'badge-ghost'" [title]="'ses.last' | t">{{ x.online ? '● ' : '' }}{{ x.sessions }}</span>
+                @if (auth.can('clients', 'update')) { <button class="btn btn-ghost btn-xs" [title]="'ses.closeClient' | t" (click)="$event.stopPropagation(); closeClient(c)">🔌</button> }
+              } @else { <span class="opacity-40">—</span> }</td>
             </tr>
-          } @empty { <tr><td [attr.colspan]="bulk() ? 6 : 5" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }
+          } @empty { <tr><td [attr.colspan]="bulk() ? 7 : 6" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }
         </tbody>
       </table>
     </div>
@@ -111,12 +117,28 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
     }
     @if (access(); as a) { <app-portal-access [clientId]="a.id" [name]="a.name" [auto]="a.auto" (closed)="access.set(null)" /> }`,
 })
-export class Clients implements OnInit {
+export class Clients implements OnInit, OnDestroy {
   private api = inject(Api); private act = inject(Act);
   auth = inject(Auth); i18n = inject(I18n);
   langs = LANGS; stages = STAGES; states = STATES; sources = SOURCES;
   list = signal<any[]>([]); modal = signal(false); id = signal(''); notes = signal<any[]>([]); subs = signal<any[]>([]);
   erased = false; sel = new Set<string>();
+  ses = signal<Record<string, any>>({}); onlyIn = false; private timer: any = null;
+  inCount = () => Object.keys(this.ses()).length;
+  rows = () => (this.onlyIn ? this.list().filter((c) => this.ses()[c.id]) : this.list());
+  async loadSessions() { try { this.ses.set((await this.api.get('/api/client-sessions')).clients || {}); } catch { /* sin permiso o sin red */ } }
+  async closeClient(c: any) {
+    if (!confirm(this.i18n.t('ses.closeClientAsk').replace('{name}', c.name))) return;
+    const r = await this.act.run(() => this.api.post(`/api/clients/${c.id}/sessions/close`, {}), 'ses.closed');
+    if (r) this.loadSessions();
+  }
+  async closeEveryone() {
+    const w = prompt(this.i18n.t('ses.closeAllAsk').replace('{n}', String(this.inCount())));
+    if (w == null) return;
+    const r = await this.act.run(() => this.api.post('/api/client-sessions/close-all', { confirm: w.trim().toUpperCase() }));
+    if (r) { alert(this.i18n.t('ses.closedAll').replace('{s}', String(r.sessions)).replace('{c}', String(r.clients))); this.loadSessions(); }
+  }
+  ngOnDestroy() { if (this.timer) clearInterval(this.timer); }
   bulk = () => this.auth.can('clients', 'delete') && !this.erased;
   tn = (k: string, n: number) => this.i18n.t(k).replace('{n}', String(n));
   toggle(id: string) { this.sel.has(id) ? this.sel.delete(id) : this.sel.add(id); this.sel = new Set(this.sel); }
@@ -135,7 +157,8 @@ export class Clients implements OnInit {
 
   private route = inject(ActivatedRoute); private router = inject(Router);
   ngOnInit() {
-    this.load();
+    this.load(); this.loadSessions();
+    this.timer = setInterval(() => this.loadSessions(), 30000); // quién está dentro, casi en vivo
     const edit = this.route.snapshot.queryParamMap.get('edit'); // desde la ficha 360°: «Editar ficha»
     if (edit) this.open(edit);
   }
