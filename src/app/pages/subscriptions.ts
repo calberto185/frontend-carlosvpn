@@ -136,6 +136,9 @@ const GB = 1024 ** 3;
           @if (row?.client) { {{ contact(row.client) }} · }
           {{ s.label || '—' }} · {{ 'subs.expires' | t }}: {{ i18n.day(s.expires_at) }} ({{ rel(s.expires_at) }}) · {{ 'subs.plan' | t }}: {{ planName(row?.plan) || s.plan_id || '—' }}
           @if (s.limits?.hwid_limit != null || s.limits?.traffic_gb != null) { <div class="text-xs mt-1"><span class="badge badge-sm badge-outline">⚙️ @if (s.limits.hwid_limit != null) { {{ s.limits.hwid_limit }} 📱 } @if (s.limits.traffic_gb != null) { · {{ s.limits.traffic_gb || '∞' }} GB }</span></div> }
+          @if (s.admin_note) { <div class="text-xs mt-1 italic opacity-80">📝 {{ s.admin_note }}</div> }
+          @if (s.edits?.length) { <details class="text-xs mt-1"><summary class="cursor-pointer opacity-70">✏️ {{ 'subs.edits' | t }} ({{ s.edits.length }})</summary>
+            @for (h of s.edits; track $index) { <div class="opacity-80">{{ i18n.date(h.at) }} · {{ h.by }}: @for (c of h.changes; track $index) { {{ c.field }} {{ c.from ?? '—' }}→{{ c.to ?? '—' }}; } @if (h.note) { 📝 } </div> }</details> }
           @if (s.credit; as cr) {
             <div class="text-xs mt-1"><span class="badge badge-warning badge-sm">🧾 {{ 'subs.creditBadge' | t }}: {{ cr.days }} {{ 'common.days' | t }}</span>
               <span class="opacity-70 ms-1">{{ 'subs.creditFrom' | t }} {{ i18n.day(cr.from) }} · {{ cr.by }}</span>@if (cr.note) { <span class="italic ms-1">“{{ cr.note }}”</span> }</div>
@@ -198,7 +201,20 @@ const GB = 1024 ** 3;
         </table></div>
 
         @if (auth.can('subscriptions', 'update') && s.status !== 'revoked') {
-          <div class="flex flex-wrap gap-2 mt-4 items-center">
+          @if (editF(); as e) {
+            <div class="rounded-box border border-base-300 p-3 mt-4 grid gap-2 sm:grid-cols-2">
+              <div class="sm:col-span-2 font-semibold">✏️ {{ 'subs.edit' | t }}</div>
+              <label class="form-control sm:col-span-2"><span class="label-text text-xs">{{ 'subs.label' | t }}</span><input class="input input-bordered input-sm" maxlength="120" [(ngModel)]="e.label" /></label>
+              <label class="form-control"><span class="label-text text-xs">{{ 'subs.editDevices' | t }}</span><input type="number" min="0" max="100" class="input input-bordered input-sm" [(ngModel)]="e.hwid_limit" /></label>
+              <label class="form-control"><span class="label-text text-xs">{{ 'subs.editGb' | t }}</span><input type="number" min="0" max="100000" class="input input-bordered input-sm" [(ngModel)]="e.traffic_gb" /></label>
+              <label class="form-control sm:col-span-2"><span class="label-text text-xs">{{ 'subs.editNote' | t }}</span><input class="input input-bordered input-sm" maxlength="300" [(ngModel)]="e.note" /></label>
+              <p class="sm:col-span-2 text-xs opacity-70">{{ 'subs.editHint' | t }}</p>
+              <div class="sm:col-span-2 flex gap-2 justify-end"><button class="btn btn-sm" (click)="editF.set(null)">{{ 'common.cancel' | t }}</button><button class="btn btn-sm btn-primary" (click)="saveEdit(e)">{{ 'common.save' | t }}</button></div>
+            </div>
+          }
+          <label class="label cursor-pointer justify-start gap-2 mt-4 py-0 w-fit"><input type="checkbox" class="checkbox checkbox-sm" [checked]="notifyClient()" (change)="notifyClient.set(!notifyClient())" /><span class="label-text text-sm">🔔 {{ 'subs.notifyClient' | t }}</span></label>
+          <div class="flex flex-wrap gap-2 mt-2 items-center">
+            @if (!editF()) { <button class="btn btn-sm" (click)="openEdit(s)">✏️ {{ 'subs.edit' | t }}</button> }
             @if (s.status === 'active') { <button class="btn btn-sm btn-warning" (click)="doAction('suspend')">{{ 'subs.suspend' | t }}</button> }
             @else { <button class="btn btn-sm btn-success" (click)="doAction('resume')">{{ 'subs.resume' | t }}</button> }
             <div class="join"><input class="input input-bordered input-sm join-item w-20" type="number" min="1" max="3650" [(ngModel)]="days" /><button class="btn btn-sm join-item" (click)="extend()">{{ 'subs.extend' | t }} ({{ 'common.days' | t }})</button></div>
@@ -352,7 +368,8 @@ export class Subscriptions implements OnInit, OnDestroy {
     const win = send.includes('whatsapp') && n.client_id ? window.open('', '_blank') : null; // antes de esperar: si no, el navegador la bloquea
     const r = await this.act.run(() => this.api.post('/api/subscriptions/provision', b), 'common.saved');
     if (!r) { win?.close(); return; }
-    this.newOpen.set(false); await this.refreshAll(); this.d.set(r.subscription); this.sync.set([]); this.hwid.set([]);
+    // Se abre igual que desde la lista: con el QR, los botones de envío y los dispositivos cargados.
+    this.newOpen.set(false); await this.refreshAll(); await this.openDetail(r.subscription.id);
     // Enviar el acceso por los canales elegidos (los que el cliente no tenga se saltan).
     if (n.client_id) for (const c of send) {
       try {
@@ -370,7 +387,7 @@ export class Subscriptions implements OnInit, OnDestroy {
     const h = await this.act.run(() => this.api.get(`/api/subscriptions/${id}/hwid`));
     this.hwid.set(h ? h.panels : []);
   }
-  closeDetail() { this.d.set(null); this.acc.set(null); this.cancelDelete(); }
+  closeDetail() { this.d.set(null); this.acc.set(null); this.cancelDelete(); this.editF.set(null); }
 
   // --- Acceso del cliente ---
   ch = (c: string) => this.acc()?.channels?.[c] || { ok: false };
@@ -415,12 +432,19 @@ export class Subscriptions implements OnInit, OnDestroy {
   }
   cancelDelete() { this.delOpen.set(false); this.delText.set(''); this.delFailed.set([]); }
   private async refreshOne(s: any) { const keep = this.d()?.url; this.d.set({ ...this.d(), ...s, url: keep }); await this.load(); this.loadLive(true); }
+  notifyClient = signal(true); editF = signal<any>(null);
+  openEdit(s: any) { this.editF.set({ label: s.label || '', hwid_limit: s.limits?.hwid_limit ?? '', traffic_gb: s.limits?.traffic_gb ?? '', note: s.admin_note || '' }); }
+  async saveEdit(e: any) {
+    const num = (v: any) => (v === '' || v == null ? undefined : Number(v));
+    const r = await this.act.run(() => this.api.patch(`/api/subscriptions/${this.d().id}/edit`, { label: e.label, hwid_limit: num(e.hwid_limit), traffic_gb: num(e.traffic_gb), note: e.note, notify: this.notifyClient() }), 'common.saved');
+    if (r) { this.editF.set(null); this.sync.set(r.panel_sync || []); await this.refreshOne(r.subscription); }
+  }
   async doAction(what: 'suspend' | 'resume') {
-    const r = await this.act.run(() => this.api.post(`/api/subscriptions/${this.d().id}/${what}`), 'common.saved');
+    const r = await this.act.run(() => this.api.post(`/api/subscriptions/${this.d().id}/${what}`, { notify: this.notifyClient() }), 'common.saved');
     if (r) { this.sync.set(r.panel_sync || []); await this.refreshOne(r.subscription); }
   }
   async extend() {
-    const r = await this.act.run(() => this.api.post(`/api/subscriptions/${this.d().id}/extend`, { days: Number(this.days) }), 'common.saved');
+    const r = await this.act.run(() => this.api.post(`/api/subscriptions/${this.d().id}/extend`, { days: Number(this.days), notify: this.notifyClient() }), 'common.saved');
     if (r) { this.sync.set(r.panel_sync || []); await this.refreshOne(r.subscription); }
   }
   async credit() {
@@ -430,7 +454,7 @@ export class Subscriptions implements OnInit, OnDestroy {
   }
   async confirmDo(what: 'reset-traffic') {
     if (!confirm(this.i18n.t('common.confirm'))) return;
-    const r = await this.act.run(() => this.api.post(`/api/subscriptions/${this.d().id}/${what}`), 'common.saved');
+    const r = await this.act.run(() => this.api.post(`/api/subscriptions/${this.d().id}/${what}`, { notify: this.notifyClient() }), 'common.saved');
     if (r) { this.sync.set(r.panel_sync || []); this.loadLive(true); }
   }
   async removeHwid(panel: string, hwid: string) {

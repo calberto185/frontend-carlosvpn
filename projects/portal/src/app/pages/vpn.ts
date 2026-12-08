@@ -60,6 +60,13 @@ const ONLINE_MS = 3 * 60000;
       } @empty {
         <div class="card bg-base-100 shadow"><div class="card-body items-center text-center">
           <div class="text-4xl">🛡</div><p>{{ 'vpn.none' | t }}</p>
+          @if (trial()?.ok) {
+            <div class="border border-success/40 bg-success/10 rounded-box p-3 w-full max-w-sm my-2">
+              <div class="font-semibold">🎁 {{ 'trial.offer' | t }}</div>
+              <div class="text-sm opacity-80 mb-2">{{ tt('trial.offerText', trial().days) }}</div>
+              <button class="btn btn-success w-full" [disabled]="claiming()" (click)="claimTrial()">@if (claiming()) { <span class="loading loading-spinner loading-sm"></span> } {{ 'trial.claim' | t }}</button>
+            </div>
+          } @else if (trialMsg()) { <div class="alert alert-warning text-sm max-w-sm">{{ trialMsg() }}</div> }
           @if (s.me()?.bot_url) { <a class="btn btn-primary" [href]="s.me().bot_url" target="_blank" rel="noopener">{{ 'vpn.buy' | t }}</a> }
         </div></div>
       }
@@ -85,6 +92,8 @@ export class Vpn implements OnInit {
   s = inject(Session); i18n = inject(I18n);
   data = signal<any>(null); error = signal(false); busy = signal(false); access = signal<any>(null); devs = signal(''); copied = signal(false);
   platforms = signal<{ k: string; label: string; url: string }[]>([]);
+  trial = signal<any>(null); claiming = signal(false); trialMsg = signal('');
+  tt = (k: string, n: number) => this.i18n.t(k).replace('{n}', String(n));
 
   state = (x: any) => (x.status === 'suspended' ? 'suspended' : x.phase === 'grace' ? 'grace' : x.phase === 'expired' ? 'expired' : 'active');
   badge = (x: any) => ({ active: 'badge-success', grace: 'badge-warning', expired: 'badge-error', suspended: 'badge-error' } as Record<string, string>)[this.state(x)];
@@ -96,7 +105,10 @@ export class Vpn implements OnInit {
   ngOnInit() { this.load(); }
   async load(fresh = false) {
     this.busy.set(true);
-    try { this.data.set(await this.api.get('/api/portal/status', { fresh: fresh ? '1' : undefined })); this.error.set(false); }
+    try {
+      const d = await this.api.get('/api/portal/status', { fresh: fresh ? '1' : undefined }); this.data.set(d); this.error.set(false);
+      if (!(d?.subscriptions || []).length) this.trial.set(await this.api.get('/api/portal/trial').catch(() => null)); else this.trial.set(null);
+    }
     catch { this.error.set(true); } finally { this.busy.set(false); }
   }
   async openAccess(x: any) {
@@ -104,6 +116,20 @@ export class Vpn implements OnInit {
     const P = [['ios', 'iPhone'], ['ios_global', 'iPhone (🌍)'], ['android', 'Android'], ['android_apk', 'APK'], ['windows', 'Windows'], ['macos', 'Mac']];
     this.platforms.set(P.filter(([k]) => a[k]).map(([k, label]) => ({ k, label, url: a[k] })));
     try { this.access.set(await this.api.get(`/api/portal/subscriptions/${x.id}/access`)); this.copied.set(false); } catch { this.error.set(true); }
+  }
+  // Prueba gratis: se crea al instante y se abre la ventana «Conectar» con su QR.
+  async claimTrial() {
+    this.claiming.set(true); this.trialMsg.set('');
+    try {
+      const r = await this.api.post('/api/portal/trial', {});
+      this.trial.set(null); await this.load(true);
+      const sub = (this.data()?.subscriptions || []).find((x: any) => x.id === r.subscription_id);
+      if (sub) await this.openAccess(sub);
+    } catch (e: any) {
+      const code = e?.body?.reason || e?.code || '';
+      const k = `trial.no_${code}`; const t = this.i18n.t(k);
+      this.trialMsg.set(t && t !== k ? t : this.i18n.t('trial.no_generic')); this.trial.set(null);
+    } finally { this.claiming.set(false); }
   }
   // happ:// no pasa por [href] (Angular lo marca como inseguro): se abre desde aquí.
   openHapp(u: string) { if (/^happ:\/\/add\/https:\/\//.test(u || '')) location.href = u; }
