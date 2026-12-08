@@ -48,7 +48,7 @@ import { I18n, LangPicker, TPipe } from '../core/i18n';
               @if (recovery()) {
                 <input class="input input-bordered text-center text-lg tracking-widest mono" name="rcode" autocomplete="off" maxlength="9" placeholder="xxxx-xxxx" required [(ngModel)]="code" />
               } @else {
-                <input class="input input-bordered text-center text-2xl tracking-[0.5em] mono" name="mcode" inputmode="numeric" autocomplete="one-time-code"
+                <input class="input input-bordered text-center text-xl sm:text-2xl tracking-[0.3em] sm:tracking-[0.5em] w-full min-w-0 mono" name="mcode" inputmode="numeric" autocomplete="one-time-code"
                        maxlength="6" pattern="[0-9]{6}" placeholder="000000" required [(ngModel)]="code" (ngModelChange)="code = onlyDigits($event)" />
               }
               <button class="btn btn-primary" [disabled]="busy() || (!recovery() && code.length !== 6)">{{ busy() ? '…' : ('login.verify' | t) }}</button>
@@ -58,7 +58,7 @@ import { I18n, LangPicker, TPipe } from '../core/i18n';
           } @else {
             <form class="grid gap-3" (ngSubmit)="verify()">
               <p class="text-sm">{{ 'login.codeSent' | t }} <b>{{ sentTo() }}</b>. {{ 'login.codeTtl' | t }}</p>
-              <input class="input input-bordered text-center text-2xl tracking-[0.5em] mono" name="code" inputmode="numeric" autocomplete="one-time-code"
+              <input class="input input-bordered text-center text-xl sm:text-2xl tracking-[0.3em] sm:tracking-[0.5em] w-full min-w-0 mono" name="code" inputmode="numeric" autocomplete="one-time-code"
                      maxlength="6" pattern="[0-9]{6}" required [(ngModel)]="code" (ngModelChange)="code = onlyDigits($event)" />
               <button class="btn btn-primary" [disabled]="busy() || code.length !== 6">{{ busy() ? '…' : ('login.verify' | t) }}</button>
               <button type="button" class="btn btn-ghost btn-sm" (click)="back()">{{ 'login.back' | t }}</button>

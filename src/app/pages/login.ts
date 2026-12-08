@@ -44,7 +44,7 @@ type Step = 'pw' | 'code' | 'forgot' | 'sent';
               @if (useRecovery()) {
                 <input class="input input-bordered font-mono text-center text-lg tracking-widest" name="code" [(ngModel)]="code" placeholder="xxxx-xxxx" maxlength="9" autocomplete="off" required autofocus />
               } @else {
-                <input class="input input-bordered font-mono text-center text-2xl tracking-[0.5em]" name="code" [(ngModel)]="code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" placeholder="000000" autocomplete="one-time-code" required autofocus />
+                <input class="input input-bordered font-mono text-center text-xl sm:text-2xl tracking-[0.3em] sm:tracking-[0.5em] w-full min-w-0" name="code" [(ngModel)]="code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" placeholder="000000" autocomplete="one-time-code" required autofocus />
               }
               <button class="btn btn-primary" type="submit" [disabled]="busy()">{{ 'mfa.verify' | t }}</button>
               <button class="btn btn-link btn-sm" type="button" (click)="useRecovery.set(!useRecovery()); code = ''">{{ (useRecovery() ? 'mfa.useApp' : 'mfa.useRecovery') | t }}</button>

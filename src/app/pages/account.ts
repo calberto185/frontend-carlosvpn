@@ -12,7 +12,7 @@ import { I18n, TPipe } from '../i18n/i18n';
   template: `
     <h1 class="text-2xl mb-4">👤 {{ 'account.title' | t }}</h1>
     <div class="grid gap-4 lg:grid-cols-2">
-      <div class="card bg-base-100 shadow"><div class="card-body gap-3">
+      <div class="card bg-base-100 shadow min-w-0"><div class="card-body gap-3">
         <div class="font-semibold">🔑 {{ 'account.changePw' | t }}</div>
         <div class="text-sm opacity-70">{{ auth.user()?.email }}</div>
         <form class="grid gap-3" (ngSubmit)="changePw()">
@@ -28,7 +28,7 @@ import { I18n, TPipe } from '../i18n/i18n';
         </form>
       </div></div>
 
-      <div class="card bg-base-100 shadow"><div class="card-body gap-3">
+      <div class="card bg-base-100 shadow min-w-0"><div class="card-body gap-3">
         <div class="flex items-center gap-2">
           <div class="font-semibold grow">🔐 {{ 'mfa.title' | t }}</div>
           <span class="badge" [class]="st()?.enabled ? 'badge-success' : 'badge-ghost'">{{ (st()?.enabled ? 'mfa.on' : 'mfa.off') | t }}</span>
@@ -38,7 +38,7 @@ import { I18n, TPipe } from '../i18n/i18n';
         @if (codes().length) {
           <div class="alert alert-warning text-sm block">
             <div class="font-semibold mb-1">⚠️ {{ 'mfa.saveCodes' | t }}</div>
-            <div class="grid grid-cols-2 gap-1 font-mono my-2">@for (c of codes(); track c) { <span>{{ c }}</span> }</div>
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-1 font-mono my-2 break-all">@for (c of codes(); track c) { <span>{{ c }}</span> }</div>
             <div class="flex flex-wrap gap-2">
               <button class="btn btn-xs" (click)="act.copy(codes().join('\\n'))">📋 {{ 'common.copy' | t }}</button>
               <button class="btn btn-xs" (click)="download()">⬇️ {{ 'mfa.download' | t }}</button>
@@ -51,17 +51,17 @@ import { I18n, TPipe } from '../i18n/i18n';
           </ol>
           <button class="btn btn-primary" (click)="start()">{{ 'mfa.enable' | t }}</button>
         } @else if (setup(); as x) {
-          <div class="flex flex-wrap gap-4 items-start">
-            <img [src]="x.qr" alt="QR" class="w-48 h-48 bg-white p-2 rounded" />
-            <div class="grow min-w-48 space-y-2 text-sm">
+          <div class="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
+            <img [src]="x.qr" alt="QR" class="w-48 h-48 max-w-full bg-white p-2 rounded shrink-0" />
+            <div class="w-full min-w-0 space-y-2 text-sm">
               <p>{{ 'mfa.scan' | t }}</p>
               <p class="text-xs opacity-70">{{ 'mfa.manual' | t }}</p>
-              <div class="join w-full"><input class="input input-bordered input-sm join-item grow font-mono text-xs" [value]="x.secret" readonly /><button class="btn btn-sm join-item" (click)="act.copy(x.secret)">{{ 'common.copy' | t }}</button></div>
+              <div class="join w-full"><input class="input input-bordered input-sm join-item flex-1 min-w-0 w-full font-mono text-xs" [value]="x.secret" readonly /><button class="btn btn-sm join-item" (click)="act.copy(x.secret)">{{ 'common.copy' | t }}</button></div>
             </div>
           </div>
           <form class="flex flex-wrap gap-2 items-end" (ngSubmit)="confirm()">
-            <label class="form-control"><span class="label-text text-xs">{{ 'mfa.codeAsk' | t }}</span>
-              <input class="input input-bordered font-mono text-center tracking-widest w-40" name="code" [(ngModel)]="code" inputmode="numeric" maxlength="7" placeholder="000000" autocomplete="one-time-code" required /></label>
+            <label class="form-control w-full sm:w-auto"><span class="label-text text-xs">{{ 'mfa.codeAsk' | t }}</span>
+              <input class="input input-bordered font-mono text-center tracking-widest w-full sm:w-40" name="code" [(ngModel)]="code" inputmode="numeric" maxlength="7" placeholder="000000" autocomplete="one-time-code" required /></label>
             <button class="btn btn-primary" type="submit">{{ 'mfa.activate' | t }}</button>
             <button class="btn btn-ghost" type="button" (click)="setup.set(null)">{{ 'common.cancel' | t }}</button>
           </form>
