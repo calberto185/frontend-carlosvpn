@@ -54,6 +54,7 @@ const GB = 1024 ** 3;
               </td>
               <td class="whitespace-nowrap">
                 <span class="badge badge-sm" [class]="badgeCls(s)">{{ 'status.' + shown(s) | t }}</span>
+                @if (s.no_expiry) { <span class="badge badge-sm badge-info ms-1" [title]="'cour.noExpiry' | t">♾</span> } @else if (s.courtesy) { <span class="badge badge-sm badge-secondary ms-1" [title]="'cour.badge' | t">🎁</span> }
                 @if (isOnline(l)) { <span class="badge badge-sm badge-success badge-outline ms-1">● {{ 'subs.online' | t }}</span> }
                 @if (panelMismatch(s, l); as ps) { <div class="text-xs text-warning mt-1">{{ 'subs.panelStatus' | t }}: {{ ps }}</div> }
               </td>
@@ -101,7 +102,9 @@ const GB = 1024 ** 3;
           <label class="form-control sm:col-span-2"><span class="label-text">{{ 'subs.plan' | t }}</span>
             <select class="select select-bordered" [(ngModel)]="nf.plan_id">@for (p of plans(); track p.id) { <option [value]="p.id">{{ planName(p) }} — {{ p.price.amount }} {{ p.price.currency }}</option> }</select></label>
           <label class="form-control"><span class="label-text">{{ 'so.days' | t }}</span>
-            <input type="number" min="1" max="3650" class="input input-bordered" [placeholder]="selPlan()?.duration_days || ''" [(ngModel)]="nf.days" />
+            <input type="number" min="1" max="3650" class="input input-bordered" [placeholder]="selPlan()?.duration_days || ''" [(ngModel)]="nf.days" [disabled]="nf.no_expiry" />
+            @if (nf.reason === 'courtesy' && auth.isAdmin()) { <label class="label cursor-pointer justify-start gap-2 px-0"><input type="checkbox" class="checkbox checkbox-sm checkbox-info" [(ngModel)]="nf.no_expiry" /><span class="label-text">♾ {{ 'cour.noExpiry' | t }}</span></label> }
+            @if (nf.reason === 'courtesy') { <span class="label-text-alt opacity-70 mt-1">🎁 {{ 'cour.formHelp' | t }}</span> }
             @if (expiryPreview(); as e) { <span class="label-text-alt opacity-70 mt-1">{{ 'so.expires' | t }}: {{ e }}</span> }
             @if (!auth.isAdmin() && nf.reason === 'trial') { <span class="label-text-alt text-warning mt-1">{{ 'so.trialMax' | t }}</span> }</label>
           <label class="form-control"><span class="label-text">{{ 'so.devices' | t }}</span>
@@ -131,7 +134,11 @@ const GB = 1024 ** 3;
       <div class="modal modal-open" (click)="closeDetail()"><div class="modal-box max-w-3xl" (click)="$event.stopPropagation()">
         <h3 class="font-bold text-lg">{{ row?.client?.name || s.label || s.id.slice(0, 8) }}
           <span class="badge ms-2" [class]="badgeCls(s)">{{ 'status.' + shown(s) | t }}</span>
-          @if (isOnline(l)) { <span class="badge badge-success badge-outline ms-1">● {{ 'subs.online' | t }}</span> }</h3>
+          @if (isOnline(l)) { <span class="badge badge-success badge-outline ms-1">● {{ 'subs.online' | t }}</span> }
+          @if (s.courtesy) { <span class="badge badge-secondary ms-1">🎁 {{ 'cour.badge' | t }}</span> } @if (s.no_expiry) { <span class="badge badge-info ms-1">♾ {{ 'cour.noExpiry' | t }}</span> }</h3>
+        @if (s.courtesy && auth.isAdmin() && s.status !== 'revoked') {
+          <label class="label cursor-pointer justify-start gap-2 py-0 mb-1"><input type="checkbox" class="toggle toggle-info toggle-sm" [checked]="s.no_expiry" (change)="toggleNoExpiry(s, $event)" /><span class="label-text text-sm">♾ {{ 'cour.noExpiry' | t }} <span class="opacity-60">— {{ 'cour.noExpiryHelp' | t }}</span></span></label>
+        }
         <p class="text-sm opacity-70 mb-3">
           @if (row?.client) { {{ contact(row.client) }} · }
           {{ s.label || '—' }} · {{ 'subs.expires' | t }}: {{ i18n.day(s.expires_at) }} ({{ rel(s.expires_at) }}) · {{ 'subs.plan' | t }}: {{ planName(row?.plan) || s.plan_id || '—' }}
@@ -345,7 +352,12 @@ export class Subscriptions implements OnInit, OnDestroy {
   payments = signal<any[]>([]);
   selPlan = () => this.plans().find((p: any) => p.id === this.nf.plan_id) || null;
   needsNote = () => ['courtesy', 'compensation', 'replacement'].includes(this.nf.reason);
-  expiryPreview = () => { const d = Number(this.nf.days || this.selPlan()?.duration_days || 0); return d > 0 ? this.i18n.day(new Date(Date.now() + d * 864e5)) : ''; };
+  async toggleNoExpiry(s: any, e: Event) {
+    const on = (e.target as HTMLInputElement).checked;
+    const r = await this.act.run(() => this.api.post(`/api/subscriptions/${s.id}/no-expiry`, { on }), 'common.saved');
+    if (r) { await this.refreshAll(); await this.openDetail(s.id); } else (e.target as HTMLInputElement).checked = !on;
+  }
+  expiryPreview = () => { if (this.nf.no_expiry && this.nf.reason === 'courtesy') return '♾'; const d = Number(this.nf.days || this.selPlan()?.duration_days || 0); return d > 0 ? this.i18n.day(new Date(Date.now() + d * 864e5)) : ''; };
   canCreate = () => !!this.nf.plan_id && !!this.nf.reason && (this.nf.reason !== 'sale' || !!this.nf.payment_id) && (!this.needsNote() || String(this.nf.note || '').trim().length >= 3);
   toggleSend(c: string) { this.nf.send = this.nf.send.includes(c) ? this.nf.send.filter((x: string) => x !== c) : [...this.nf.send, c]; }
   async loadPayments() {
@@ -353,7 +365,7 @@ export class Subscriptions implements OnInit, OnDestroy {
     try { const r: any = await this.api.get('/api/linkable-payments', { client_id: this.nf.client_id || undefined }); this.payments.set(r.payments || []); } catch { this.payments.set([]); }
   }
   async openNew() {
-    this.nf = { reason: '', plan_id: '', client_id: '', label: '', language: this.i18n.lang(), days: '', hwid_limit: '', traffic_gb: '', note: '', payment_id: '', send: ['telegram', 'email'] };
+    this.nf = { reason: '', no_expiry: false, plan_id: '', client_id: '', label: '', language: this.i18n.lang(), days: '', hwid_limit: '', traffic_gb: '', note: '', payment_id: '', send: ['telegram', 'email'] };
     const p = await this.act.run(() => this.api.get('/api/plans'));
     if (!p) return;
     this.plans.set(p.plans.filter((x: any) => x.active));
@@ -363,7 +375,8 @@ export class Subscriptions implements OnInit, OnDestroy {
   async provision() {
     const n = this.nf, num = (v: any) => (v === '' || v == null ? undefined : Number(v));
     const b = { reason: n.reason, plan_id: n.plan_id, client_id: n.client_id || undefined, label: n.label || undefined, language: n.language, note: n.note || undefined,
-      payment_id: n.reason === 'sale' ? n.payment_id : undefined, days: num(n.days), hwid_limit: num(n.hwid_limit), traffic_gb: num(n.traffic_gb) };
+      payment_id: n.reason === 'sale' ? n.payment_id : undefined, days: n.no_expiry && n.reason === 'courtesy' ? undefined : num(n.days), hwid_limit: num(n.hwid_limit), traffic_gb: num(n.traffic_gb),
+      ...(n.no_expiry && n.reason === 'courtesy' ? { no_expiry: true } : {}) };
     const send = [...n.send];
     const win = send.includes('whatsapp') && n.client_id ? window.open('', '_blank') : null; // antes de esperar: si no, el navegador la bloquea
     const r = await this.act.run(() => this.api.post('/api/subscriptions/provision', b), 'common.saved');
