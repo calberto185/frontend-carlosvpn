@@ -208,7 +208,7 @@ export const es = {
   'subs.pause': "Pausar",
   'subs.resumeLive': "Reanudar",
   'subs.panelDown': "Sin datos del servidor",
-  'subs.inPanel': "En los servidores (Remnawave)",
+  'subs.inPanel': "En los servidores",
   'subs.notInPanel': "No existe en este servidor",
   'subs.searchPh': "Buscar cliente, etiqueta, contacto, app…",
   'subs.danger': "Zona peligrosa",
