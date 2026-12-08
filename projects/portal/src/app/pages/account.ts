@@ -59,7 +59,7 @@ import { I18n, LANGS, TPipe } from '../core/i18n';
         @if (codes().length) {
           <div class="alert alert-warning text-sm block">
             <div class="font-semibold mb-1">⚠️ {{ 'mfa.saveCodes' | t }}</div>
-            <div class="grid grid-cols-2 gap-1 mono my-2">@for (c of codes(); track c) { <span>{{ c }}</span> }</div>
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-1 mono my-2 break-all">@for (c of codes(); track c) { <span>{{ c }}</span> }</div>
             <div class="flex flex-wrap gap-2">
               <button class="btn btn-xs" (click)="copy(codes().join('\n'))">📋 {{ 'mfa.copy' | t }}</button>
               <button class="btn btn-xs" (click)="download()">⬇️ {{ 'mfa.download' | t }}</button>
@@ -70,22 +70,22 @@ import { I18n, LANGS, TPipe } from '../core/i18n';
           <ol class="text-xs list-decimal ms-5 space-y-1 opacity-80"><li>{{ 'mfa.step1' | t }}</li><li>{{ 'mfa.step2' | t }}</li><li>{{ 'mfa.step3' | t }}</li></ol>
           <button class="btn btn-sm btn-primary w-fit" (click)="startMfa()">{{ 'mfa.enable' | t }}</button>
         } @else if (setup(); as x) {
-          <div class="flex flex-wrap gap-3 items-start">
-            <img [src]="x.qr" alt="QR" class="w-44 h-44 bg-white p-2 rounded" />
-            <div class="grow min-w-40 space-y-2 text-sm">
+          <div class="flex flex-col sm:flex-row gap-3 items-center sm:items-start">
+            <img [src]="x.qr" alt="QR" class="w-44 h-44 max-w-full bg-white p-2 rounded shrink-0" />
+            <div class="w-full min-w-0 space-y-2 text-sm">
               <p>{{ 'mfa.scan' | t }}</p>
               <p class="text-xs opacity-70">{{ 'mfa.manual' | t }}</p>
               <div class="mono text-xs break-all bg-base-200 rounded p-2 select-all">{{ x.secret }}</div>
             </div>
           </div>
           <form class="flex flex-wrap gap-2 items-center" (ngSubmit)="confirmMfa()">
-            <input class="input input-bordered input-sm mono text-center tracking-widest w-36" name="mfacode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" [(ngModel)]="mcode" />
+            <input class="input input-bordered input-sm mono text-center tracking-widest w-full sm:w-36" name="mfacode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" [(ngModel)]="mcode" />
             <button class="btn btn-sm btn-primary" [disabled]="mcode.length !== 6">{{ 'mfa.activate' | t }}</button>
             <button type="button" class="btn btn-sm btn-ghost" (click)="setup.set(null)">{{ 'mfa.cancel' | t }}</button>
           </form>
         } @else {
           <p class="text-xs">{{ 'mfa.recoveryLeft' | t }}: <b>{{ m.mfa.recovery_left }}</b></p>
-          <form class="grid gap-2 max-w-sm" (ngSubmit)="manageMfa('recovery')">
+          <form class="grid gap-2 w-full max-w-sm min-w-0" (ngSubmit)="manageMfa('recovery')">
             <p class="text-xs opacity-70">{{ 'mfa.confirmBoth' | t }}</p>
             <input class="input input-bordered input-sm" type="password" name="mpw" autocomplete="current-password" [placeholder]="'acc.current' | t" [(ngModel)]="mpw" />
             <input class="input input-bordered input-sm mono" name="mcode2" autocomplete="one-time-code" [placeholder]="'mfa.codeOrRecovery' | t" [(ngModel)]="mcode" />

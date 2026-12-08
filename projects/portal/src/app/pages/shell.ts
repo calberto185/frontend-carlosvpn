@@ -22,31 +22,34 @@ const NAV = [
   template: `
     <div class="min-h-screen bg-base-200 pb-20 md:pb-6">
       <header class="navbar hero-bg text-white sticky top-0 z-30 shadow">
-        <div class="max-w-3xl w-full mx-auto flex items-center gap-2 px-2">
-          <span class="font-bold text-lg grow truncate flex items-center gap-2">@if (s.info().logo_url) { <img [src]="s.info().logo_url" alt="" class="h-7 max-w-10 object-contain" /> } @else { 🛡 } {{ s.me()?.brand || s.info().brand || ('app.title' | t) }}</span>
-          <nav class="hidden md:flex gap-1">
-            @for (n of nav; track n.path) { <a class="btn btn-ghost btn-sm text-white" [routerLink]="n.path" routerLinkActive="bg-white/20" [routerLinkActiveOptions]="{ exact: !!n.exact }">{{ n.icon }} {{ n.label | t }}</a> }
+        <!-- Marca (se recorta si no cabe) · menú (solo íconos en pantallas medianas) · acciones fijas a la derecha -->
+        <div class="max-w-5xl w-full mx-auto flex items-center gap-1 md:gap-2 px-1 md:px-2 min-w-0">
+          <span class="font-bold text-lg flex-1 min-w-0 flex items-center gap-2"><span class="shrink-0">@if (s.info().logo_url) { <img [src]="s.info().logo_url" alt="" class="h-7 max-w-10 object-contain" /> } @else { 🛡 }</span><span class="truncate">{{ s.me()?.brand || s.info().brand || ('app.title' | t) }}</span></span>
+          <nav class="hidden md:flex gap-1 shrink-0">
+            @for (n of nav; track n.path) { <a class="btn btn-ghost btn-sm text-white px-2 lg:px-3" [routerLink]="n.path" routerLinkActive="bg-white/20" [routerLinkActiveOptions]="{ exact: !!n.exact }" [title]="n.label | t">{{ n.icon }}<span class="hidden lg:inline">{{ n.label | t }}</span></a> }
           </nav>
-          <a class="btn btn-error btn-sm" routerLink="/falla" [attr.aria-label]="'pn.title' | t" [title]="'pn.title' | t">🚨</a>
-          <a class="btn btn-ghost btn-sm text-white indicator" routerLink="/avisos" [attr.aria-label]="'nt.title' | t">🔔@if (live().length) { <span class="indicator-item badge badge-warning badge-xs">{{ live().length }}</span> }</a>
-          <p-lang />
+          <div class="flex items-center gap-1 shrink-0">
+            <a class="btn btn-error btn-sm btn-square" routerLink="/falla" [attr.aria-label]="'pn.title' | t" [title]="'pn.title' | t">🚨</a>
+            <a class="btn btn-ghost btn-sm btn-square text-white relative" routerLink="/avisos" [attr.aria-label]="'nt.title' | t" [title]="'nt.title' | t">🔔@if (live().length) { <span class="badge badge-warning badge-xs absolute -top-1 -right-1">{{ live().length }}</span> }</a>
+            <p-lang />
+          </div>
         </div>
       </header>
       <main class="max-w-3xl mx-auto p-3 md:p-6">
         @for (n of live(); track n.id) {
-          <div role="alert" class="alert mb-3 text-sm" [class.alert-warning]="n.kind !== 'info'" [class.alert-info]="n.kind === 'info'">
+          <div role="alert" class="alert mb-3 text-sm flex items-start text-left" [class.alert-warning]="n.kind !== 'info'" [class.alert-info]="n.kind === 'info'">
             <div class="grow"><div class="font-semibold">{{ n.title }}</div><div class="whitespace-pre-line">{{ n.text }}</div>@if (n.win) { <div class="text-xs opacity-80 mt-1">{{ n.win }}</div> }</div>
             <button class="btn btn-xs btn-ghost" (click)="hide(n.id)" [attr.aria-label]="'common.close' | t">✕</button>
           </div>
         }
         @if (pushNudge()) {
-          <div class="alert mb-3 text-sm flex flex-wrap">
+          <div class="alert mb-3 text-sm flex flex-wrap items-start text-left">
             <span class="text-xl">🔔</span><div class="grow min-w-40">{{ 'nt.nudge' | t }}</div>
             <div class="flex gap-2"><a class="btn btn-sm btn-primary" routerLink="/avisos" (click)="pushLater()">{{ 'nt.pushOnBtn' | t }}</a><button class="btn btn-sm btn-ghost" (click)="pushLater()">{{ 'mfa.nudgeLater' | t }}</button></div>
           </div>
         }
         @if (mfaNudge()) {
-          <div role="alert" class="alert alert-warning mb-3 flex flex-wrap text-sm">
+          <div role="alert" class="alert alert-warning mb-3 flex flex-wrap items-start text-left text-sm">
             <span class="text-xl">🔐</span>
             <div class="grow min-w-40"><div class="font-semibold">{{ 'mfa.nudgeTitle' | t }}</div><div>{{ 'mfa.nudgeText' | t }}</div></div>
             <div class="flex gap-2"><a class="btn btn-sm btn-primary" routerLink="/cuenta" (click)="snooze()">{{ 'mfa.nudgeGo' | t }}</a>

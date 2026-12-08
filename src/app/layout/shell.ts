@@ -70,19 +70,19 @@ const THEME = 'cvpn_theme';
     <div class="drawer lg:drawer-open">
       <input id="sidebar" type="checkbox" class="drawer-toggle" />
       <div class="drawer-content flex min-h-screen flex-col bg-base-200">
-        <header class="navbar bg-base-100/80 backdrop-blur border-b border-base-300 sticky top-0 z-30">
+        <header class="navbar bg-base-100/80 backdrop-blur border-b border-base-300 sticky top-0 z-30 gap-1 px-1 sm:px-2 min-w-0">
           <label for="sidebar" class="btn btn-ghost btn-square lg:hidden" aria-label="Menu">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
           </label>
-          <span class="badge badge-primary badge-outline">{{ auth.user()?.role }}</span>
+          <span class="badge badge-primary badge-outline hidden min-[400px]:inline-flex">{{ auth.user()?.role }}</span>
           <a class="text-sm opacity-70 hidden sm:inline ms-2 link link-hover" routerLink="/account" [title]="'account.title' | t">{{ auth.user()?.email }} @if (!auth.user()?.mfa_enabled) { <span class="badge badge-warning badge-xs" [title]="'mfa.off' | t">2FA</span> }</a>
           <a class="btn btn-ghost btn-sm btn-circle sm:hidden" routerLink="/account" aria-label="account">👤</a>
-          <div class="ms-auto flex items-center gap-2">
+          <div class="ms-auto flex items-center gap-1 sm:gap-2 min-w-0">
             <button class="btn btn-ghost btn-sm btn-circle" (click)="toggleTheme()" aria-label="Theme">☾</button>
-            <select class="select select-bordered select-sm" [value]="i18n.lang()" (change)="auth.setLanguage($any($event.target).value)" [attr.aria-label]="'common.language' | t">
+            <select class="select select-bordered select-sm w-24 sm:w-auto" [value]="i18n.lang()" (change)="auth.setLanguage($any($event.target).value)" [attr.aria-label]="'common.language' | t">
               @for (l of langs; track l.code) { <option [value]="l.code">{{ l.label }}</option> }
             </select>
-            <button class="btn btn-sm" (click)="auth.logout()">{{ 'login.logout' | t }}</button>
+            <button class="btn btn-sm px-2 sm:px-3" (click)="auth.logout()" [title]="'login.logout' | t"><span class="sm:hidden">🚪</span><span class="hidden sm:inline">{{ 'login.logout' | t }}</span></button>
           </div>
         </header>
         <main class="p-4 md:p-6 w-full max-w-7xl mx-auto">
