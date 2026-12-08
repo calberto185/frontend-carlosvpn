@@ -76,7 +76,9 @@ const blank = () => ({
             <datalist id="plan-countries">@for (x of countryOpts(); track x.code) { <option [value]="x.code">{{ x.name }}</option> }</datalist>
           </div>
         </fieldset>
-        <div class="modal-action"><button class="btn" (click)="modal.set(false)">{{ 'common.close' | t }}</button>
+        <div class="modal-action">
+          @if (editing() && auth.can('settings/plans', 'delete')) { <button class="btn btn-ghost text-error me-auto" (click)="remove()">🗑 {{ 'common.delete' | t }}</button> }
+          <button class="btn" (click)="modal.set(false)">{{ 'common.close' | t }}</button>
           @if (canSave()) { <button class="btn btn-primary" (click)="save()">{{ 'common.save' | t }}</button> }</div>
       </div></div>
     }`,
@@ -129,6 +131,15 @@ export class Plans implements OnInit {
     };
     if (!this.editing()) body.id = f.id.trim();
     return body;
+  }
+  // Borrar: el backend solo lo permite si ninguna suscripción vigente ni orden abierta usa el plan.
+  async remove() {
+    const u = await this.act.run(() => this.api.get(`/api/plans/${this.f.id}/usage`));
+    if (!u) return;
+    if (u.subscriptions || u.open_orders) { alert(this.i18n.t('plans.inUse').replace('{s}', String(u.subscriptions)).replace('{o}', String(u.open_orders))); return; }
+    if (!confirm(this.i18n.t('plans.deleteAsk').replace('{id}', this.f.id).replace('{p}', String(u.paid_payments)))) return;
+    const r = await this.act.run(() => this.api.delete(`/api/plans/${this.f.id}`), 'common.saved');
+    if (r) { this.modal.set(false); this.load(); }
   }
   async save() {
     const r = await this.act.run(() => (this.editing() ? this.api.patch(`/api/plans/${this.f.id}`, this.body()) : this.api.post('/api/plans', this.body())), 'common.saved');

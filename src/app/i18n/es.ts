@@ -1667,6 +1667,8 @@ export const es = {
   "ipr.copy": "Copiar clave",
   "ipr.saved": "Ya la guardé",
   "ipr.newKeyAsk": "¿Generar una clave nueva? La anterior deja de funcionar.",
+  "plans.inUse": "Este plan no se puede borrar: lo usan {s} suscripción(es) vigente(s) y {o} orden(es) abierta(s). Revoca o borra esas suscripciones (en Suscripciones, columna «Plan») y rechaza las órdenes; o, si quieres conservarlas, desactiva y oculta el plan.",
+  "plans.deleteAsk": "¿Borrar el plan «{id}»? Tiene {p} pago(s) en el historial: esos pagos y sus comprobantes se conservan. No se puede deshacer.",
   "gw.binancepay.name": "Binance Pay",
   "gw.mercadopago.name": "Mercado Pago",
   "gw.nowpayments.name": "NOWPayments",
