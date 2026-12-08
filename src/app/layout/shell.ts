@@ -20,6 +20,7 @@ const NAV: (NavItem | NavGroup)[] = [
     { path: '/subscriptions', key: 'subscriptions', label: 'nav.subscriptions', icon: '🔑' },
     { path: '/usage', key: 'usage', label: 'nav.usage', icon: '📈' },
     { path: '/payments', key: 'payments', label: 'nav.payments', icon: '💳' },
+    { path: '/notices', key: 'campaigns', label: 'nav.notices', icon: '🔔' },
     { path: '/campaigns', key: 'campaigns', label: 'nav.campaigns', icon: '📣' },
     { path: '/promotions', key: 'promotions', label: 'nav.promotions', icon: '🎟️' },
   ] },

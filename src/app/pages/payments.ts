@@ -14,7 +14,7 @@ const BADGE: Record<string, string> = { pending: 'badge-ghost', verifying: 'badg
 const FBADGE: Record<string, string> = { none: 'badge-warning', processing: 'badge-info', failed: 'badge-error', done: 'badge-success' };
 const REFRESH_MS = 20000;
 const STATES = ['pending', 'verifying', 'paid', 'rejected', 'expired'];
-const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', subscription_id: '', renew_mode: 'new', reference: '', already_paid: false });
+const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', subscription_id: '', renew_mode: 'new', reference: '', already_paid: false, cash: false, cash_note: '' });
 
 @Component({
   selector: 'app-payments',
@@ -83,6 +83,15 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
           }
           @if (p.gateway?.url) { <dt class="opacity-60">{{ 'pay.gatewayLink' | t }}</dt><dd><a class="link break-all" [href]="p.gateway.url" target="_blank" rel="noopener noreferrer">{{ p.gateway.provider }}</a></dd> }
           @if (p.renew_mode === 'keep' || p.renew_mode === 'replace') { <dt class="opacity-60">{{ 'pay.mode' | t }}</dt><dd>{{ (p.renew_mode === 'keep' ? 'pay.modeKeep' : 'pay.modeReplace') | t }}@if (p.replaces_subscription_id) { <span class="opacity-60"> · {{ 'pay.replaces' | t }} <span class="mono">{{ p.replaces_subscription_id.slice(0, 8) }}</span></span> }</dd> }
+          @if (p.period?.from || p.coverage) {
+            @let cv = p.period?.from ? p.period : p.coverage;
+            <dt class="opacity-60">{{ (p.period?.from ? 'pay.period' : 'pay.coverage') | t }}</dt>
+            <dd><b>{{ i18n.day(cv.from) }} → {{ i18n.day(cv.to) }}</b>
+              @if (cv.reason) { <div class="text-xs opacity-70">{{ 'pay.cov.' + cv.reason | t }}</div> }
+              @if (cv.used_days > 0) { <div class="text-xs text-warning">{{ i18n.t('pay.usedDays').replace('{n}', '' + cv.used_days) }}</div> }</dd>
+          }
+          @if (p.received?.how === 'cash') { <dt class="opacity-60">{{ 'pay.cashBy' | t }}</dt><dd>💵 {{ p.received.by }} · {{ i18n.date(p.received.at) }}@if (p.received.note) { <div class="text-xs opacity-70">{{ p.received.note }}</div> }</dd> }
+          @if (p.evidence_by) { <dt class="opacity-60">{{ 'pay.evidenceBy' | t }}</dt><dd>{{ p.evidence_by }}</dd> }
           @if (p.carryover_days) { <dt class="opacity-60">{{ 'pay.carryover' | t }}</dt><dd>+{{ p.carryover_days }} {{ 'common.days' | t }}</dd> }
           @if (p.note) { <dt class="opacity-60">{{ 'clients.notes' | t }}</dt><dd>{{ p.note }}</dd> }
           <dt class="opacity-60">{{ 'pay.created' | t }}</dt><dd>{{ i18n.date(p.createdAt) }}</dd>
@@ -98,6 +107,20 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
         @if (p.states?.length) {
           <div class="mt-3 text-xs opacity-70"><div class="font-semibold mb-1">{{ 'pay.history' | t }}</div>
             @for (s of p.states; track $index) { <div>{{ i18n.date(s.at) }} — {{ 'st.' + s.state | t }} · {{ s.by }}</div> }</div>
+        }
+        @if (canEdit() && (p.state === 'pending' || p.state === 'verifying') && !p.gateway) {
+          <div class="mt-3 rounded-box bg-base-200 p-3 space-y-2">
+            <div class="text-sm font-semibold">{{ 'pay.howPaid' | t }}</div>
+            <div class="flex flex-wrap gap-2 items-center">
+              <input type="file" class="file-input file-input-bordered file-input-sm grow" accept="image/jpeg,image/png,image/webp,application/pdf" (change)="pickFile($event)" />
+              <input class="input input-bordered input-sm w-40" maxlength="200" [placeholder]="'pay.reference' | t" [ngModel]="upRef()" (ngModelChange)="upRef.set($event)" />
+              <button class="btn btn-sm" [disabled]="!upFile()" (click)="attach(p)">📎 {{ 'pay.attachBtn' | t }}</button>
+            </div>
+            <div class="flex flex-wrap gap-2 items-center">
+              <input class="input input-bordered input-sm grow" maxlength="300" [placeholder]="'pay.cashNote' | t" [ngModel]="cashNote()" (ngModelChange)="cashNote.set($event)" />
+              <button class="btn btn-sm" (click)="cash(p)">{{ 'pay.cashBtn' | t }}</button>
+            </div>
+          </div>
         }
         @if (rejecting()) {
           <label class="form-control mt-3"><span class="label-text">{{ 'pay.reason' | t }}</span><input class="input input-bordered" maxlength="300" [ngModel]="reason()" (ngModelChange)="reason.set($event)" /></label>
@@ -161,6 +184,14 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
           }
           <label class="form-control sm:col-span-2"><span class="label-text">{{ 'pay.reference' | t }}</span><input class="input input-bordered" maxlength="200" [(ngModel)]="f.reference" /></label>
           <label class="label cursor-pointer justify-start gap-2 sm:col-span-2"><input type="checkbox" class="toggle toggle-success toggle-sm" [(ngModel)]="f.already_paid" /><span class="label-text">{{ 'pay.alreadyPaid' | t }}</span></label>
+          @if (f.already_paid) {
+            <div class="sm:col-span-2 rounded-box bg-base-200 p-3 space-y-2">
+              <div class="text-sm font-semibold">{{ 'pay.howPaid' | t }}</div>
+              <label class="label cursor-pointer justify-start gap-2 py-0"><input type="checkbox" class="checkbox checkbox-sm" [(ngModel)]="f.cash" /><span class="label-text">💵 {{ 'pay.cash' | t }}</span></label>
+              @if (f.cash) { <input class="input input-bordered input-sm w-full" maxlength="300" [placeholder]="'pay.cashNote' | t" [(ngModel)]="f.cash_note" /> }
+              @else { <label class="form-control"><span class="label-text text-xs">{{ 'pay.attach' | t }}</span><input type="file" class="file-input file-input-bordered file-input-sm w-full" accept="image/jpeg,image/png,image/webp,application/pdf" (change)="pickFile($event)" /></label> }
+            </div>
+          }
         </div>
         <div class="modal-action"><button class="btn" (click)="modal.set(false)">{{ 'common.cancel' | t }}</button>
           <button class="btn btn-primary" [disabled]="!f.client_id || !f.plan_id || !f.country || !f.method_id || (f.renew_mode !== 'new' && !f.subscription_id)" (click)="create()">{{ 'common.create' | t }}</button></div>
@@ -243,8 +274,23 @@ export class Payments implements OnInit, OnDestroy {
     this.attention.refresh();
   }
 
+  upFile = signal<File | null>(null); upRef = signal(''); cashNote = signal('');
+  pickFile(ev: Event) { const f = (ev.target as HTMLInputElement).files?.[0] || null; this.upFile.set(f && f.size <= 5 * 1024 * 1024 ? f : null); if (f && f.size > 5 * 1024 * 1024) this.ui.warn('5 MB max'); }
+  private async upload(id: string, file: File, ref: string) {
+    const q = ref ? `?reference=${encodeURIComponent(ref)}` : '';
+    return this.api.upload(`/api/payments/${id}/proof${q}`, file);
+  }
+  async attach(p: any) {
+    const f = this.upFile(); if (!f) return;
+    const r = await this.act.run(() => this.upload(p.id, f, this.upRef().trim()), 'common.saved');
+    if (r) { this.upFile.set(null); this.upRef.set(''); this.detail.set(r.payment); this.list.update((l) => l.map((x) => (x.id === r.payment.id ? r.payment : x))); }
+  }
+  async cash(p: any) {
+    const r = await this.act.run(() => this.api.post(`/api/payments/${p.id}/cash`, { note: this.cashNote() }), 'common.saved');
+    if (r) { this.cashNote.set(''); this.detail.set(r.payment); this.list.update((l) => l.map((x) => (x.id === r.payment.id ? r.payment : x))); }
+  }
   async openNew() {
-    this.f = blank();
+    this.f = blank(); this.upFile.set(null);
     const [pl, me, co, su] = await this.act.run(() => Promise.all([
       this.api.get('/api/plans'), this.api.get('/api/payment-methods'),
       this.auth.can('settings/countries', 'view') ? this.api.get('/api/countries', { active: 'true' }) : Promise.resolve(null),
@@ -256,9 +302,22 @@ export class Payments implements OnInit, OnDestroy {
     this.modal.set(true);
   }
   async create() {
-    const b = { ...this.f, country: String(this.f.country).toUpperCase(), renew_mode: this.f.renew_mode, subscription_id: this.f.renew_mode === 'new' ? undefined : this.f.subscription_id, reference: this.f.reference || undefined };
-    const r = await this.act.run(() => this.api.post('/api/payments', b), 'common.saved');
+    const { cash, cash_note, ...rest } = this.f;
+    const file = this.f.already_paid && !cash ? this.upFile() : null;
+    const withEvidence = this.f.already_paid && (cash || file);
+    const b = { ...rest, country: String(this.f.country).toUpperCase(), renew_mode: this.f.renew_mode, subscription_id: this.f.renew_mode === 'new' ? undefined : this.f.subscription_id, reference: this.f.reference || undefined,
+      already_paid: withEvidence ? false : this.f.already_paid };
+    // Con voucher o efectivo: se crea la orden, se adjunta la evidencia y recién se confirma (así el comprobante firmado la incluye).
+    const r = await this.act.run(async () => {
+      const c = await this.api.post('/api/payments', b);
+      if (!withEvidence) return c;
+      const id = c.payment.id;
+      if (cash) await this.api.post(`/api/payments/${id}/cash`, { note: cash_note, reference: this.f.reference || '' });
+      else await this.upload(id, file!, this.f.reference || '');
+      return this.api.post(`/api/payments/${id}/confirm`);
+    }, 'common.saved');
     if (!r) return;
+    this.upFile.set(null);
     this.modal.set(false); this.warnIfFailed(r.fulfillment);
     this.state.set(''); this.q.set('');
     await this.load();

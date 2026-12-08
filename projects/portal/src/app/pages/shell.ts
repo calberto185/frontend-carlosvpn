@@ -4,6 +4,8 @@ import { filter } from 'rxjs/operators';
 import { Session } from '../core/session';
 import { Rt } from '../core/rt';
 import { LangPicker, TPipe } from '../core/i18n';
+import { Api } from '../core/api';
+import { Push } from '../core/push';
 
 const NAV = [
   { path: '/', label: 'nav.vpn', icon: '🛡', exact: true },
@@ -25,10 +27,23 @@ const NAV = [
           <nav class="hidden md:flex gap-1">
             @for (n of nav; track n.path) { <a class="btn btn-ghost btn-sm text-white" [routerLink]="n.path" routerLinkActive="bg-white/20" [routerLinkActiveOptions]="{ exact: !!n.exact }">{{ n.icon }} {{ n.label | t }}</a> }
           </nav>
+          <a class="btn btn-ghost btn-sm text-white indicator" routerLink="/avisos" [attr.aria-label]="'nt.title' | t">🔔@if (live().length) { <span class="indicator-item badge badge-warning badge-xs">{{ live().length }}</span> }</a>
           <p-lang />
         </div>
       </header>
       <main class="max-w-3xl mx-auto p-3 md:p-6">
+        @for (n of live(); track n.id) {
+          <div role="alert" class="alert mb-3 text-sm" [class.alert-warning]="n.kind !== 'info'" [class.alert-info]="n.kind === 'info'">
+            <div class="grow"><div class="font-semibold">{{ n.title }}</div><div class="whitespace-pre-line">{{ n.text }}</div>@if (n.win) { <div class="text-xs opacity-80 mt-1">{{ n.win }}</div> }</div>
+            <button class="btn btn-xs btn-ghost" (click)="hide(n.id)" [attr.aria-label]="'common.close' | t">✕</button>
+          </div>
+        }
+        @if (pushNudge()) {
+          <div class="alert mb-3 text-sm flex flex-wrap">
+            <span class="text-xl">🔔</span><div class="grow min-w-40">{{ 'nt.nudge' | t }}</div>
+            <div class="flex gap-2"><a class="btn btn-sm btn-primary" routerLink="/avisos" (click)="pushLater()">{{ 'nt.pushOnBtn' | t }}</a><button class="btn btn-sm btn-ghost" (click)="pushLater()">{{ 'mfa.nudgeLater' | t }}</button></div>
+          </div>
+        }
         @if (mfaNudge()) {
           <div role="alert" class="alert alert-warning mb-3 flex flex-wrap text-sm">
             <span class="text-xl">🔐</span>
@@ -64,6 +79,23 @@ export class Shell implements OnInit, OnDestroy {
     this.url.set(router.url);
     router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e: any) => this.url.set(e.urlAfterRedirects));
   }
-  ngOnInit() { this.rt.start(); if (!this.s.info().brand) this.s.loadInfo(); }
-  ngOnDestroy() { this.rt.stop(); }
+  // Avisos de servicio activos (banner) y sugerencia de activar las notificaciones push.
+  private api = inject(Api); push = inject(Push);
+  private notices = signal<any[]>([]);
+  private hidden = signal<string[]>((() => { try { return JSON.parse(localStorage.getItem('cvpn_nt_hidden') || '[]'); } catch { return []; } })());
+  live = computed(() => this.notices().filter((n) => !this.hidden().includes(n.id)));
+  private later = signal((() => { try { return Number(localStorage.getItem('cvpn_push_later') || 0) > Date.now(); } catch { return false; } })());
+  pushNudge = computed(() => this.push.supported && !this.push.enabled() && !this.push.denied() && !this.later() && !this.url().startsWith('/avisos'));
+  hide(id: string) { const h = [...this.hidden(), id].slice(-50); this.hidden.set(h); try { localStorage.setItem('cvpn_nt_hidden', JSON.stringify(h)); } catch { /* sin almacenamiento */ } }
+  pushLater() { this.later.set(true); try { localStorage.setItem('cvpn_push_later', String(Date.now() + 7 * 864e5)); } catch { /* sin almacenamiento */ } }
+  private timer: any;
+  private async loadNotices() { const r = await this.api.get('/api/portal/notices').catch(() => null); if (r) this.notices.set(r.active || []); }
+  private onVis = () => { if (!document.hidden) this.loadNotices(); };
+  ngOnInit() {
+    this.rt.start(); if (!this.s.info().brand) this.s.loadInfo();
+    this.push.refresh(); this.loadNotices();
+    this.timer = setInterval(() => this.loadNotices(), 5 * 60e3);
+    document.addEventListener('visibilitychange', this.onVis);
+  }
+  ngOnDestroy() { this.rt.stop(); clearInterval(this.timer); document.removeEventListener('visibilitychange', this.onVis); }
 }

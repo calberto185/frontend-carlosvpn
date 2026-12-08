@@ -25,6 +25,14 @@ const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
         <div><div class="text-xs opacity-60">{{ 'ord.amount' | t }}</div><div class="text-3xl font-extrabold">{{ money(o.amount, o.currency) }}</div>
           @if (o.discount) { <div class="text-sm"><span class="line-through opacity-60">{{ money(o.list_amount, o.currency) }}</span> <span class="badge badge-success badge-sm">🎟️ −{{ o.discount.kind === 'percent' ? o.discount.value + '%' : money(o.discount.off, o.currency) }} · {{ ('buy.why.' + o.discount.origin) | t }}</span></div> }</div>
 
+        @if (o.coverage && o.state_effective !== 'rejected' && o.state_effective !== 'expired') {
+          <div class="rounded-box border border-base-300 p-3 text-sm">
+            <div class="opacity-60 text-xs">{{ (o.state_effective === 'paid' ? 'cov.paid' : 'cov.title') | t }}</div>
+            <div class="font-semibold">📅 {{ i18n.day(o.coverage.from) }} → {{ i18n.day(o.coverage.to) }}</div>
+            @if (o.coverage.used_days > 0) { <div class="text-xs text-warning mt-1">{{ i18n.t('cov.used').replace('{n}', '' + o.coverage.used_days) }}</div> }
+            @if (o.coverage.reason === 'suspended') { <div class="text-xs opacity-70 mt-1">{{ 'cov.suspended' | t }}</div> }
+          </div>
+        }
         @switch (o.state_effective) {
           @case ('paid') {
             @if (o.fulfillment === 'done') {
