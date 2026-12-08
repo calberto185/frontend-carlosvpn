@@ -14,6 +14,7 @@ type NavGroup = { group: string; icon: string; children: NavItem[] };
 const NAV: (NavItem | NavGroup)[] = [
   { path: '/', key: 'dashboard', label: 'nav.dashboard', icon: '🏠', exact: true },
   { path: '/inbox', key: 'messages', label: 'nav.messages', icon: '💬' },
+  { path: '/panic', key: 'messages', label: 'nav.panic', icon: '🚨' },
   { path: '/calendar', key: 'calendar', label: 'nav.calendar', icon: '📅' },
   { group: 'nav.g.sales', icon: '🧑‍🤝‍🧑', children: [
     { path: '/clients', key: 'clients', label: 'nav.clients', icon: '👥' },
@@ -47,6 +48,7 @@ const NAV: (NavItem | NavGroup)[] = [
   ] },
   { group: 'nav.g.infra', icon: '🖥️', children: [
     { path: '/servers', key: 'settings/servers', label: 'nav.panels', icon: '🗄️' },
+    { path: '/ip-rotation', key: 'settings/servers', label: 'nav.ipRotation', icon: '🔁' },
     { path: '/monitor', key: 'monitor', label: 'nav.monitor', icon: '🩺' },
   ] },
   { group: 'nav.g.system', icon: '⚙️', children: [

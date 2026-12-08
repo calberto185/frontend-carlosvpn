@@ -19,6 +19,7 @@ export const routes: Routes = [
       { path: 'soporte', loadComponent: () => import('./pages/support').then((m) => m.Support) },
       { path: 'pagos', loadComponent: () => import('./pages/payments').then((m) => m.Payments) },
       { path: 'aplicaciones', data: { embedded: true }, loadComponent: () => import('./pages/apps').then((m) => m.AppsPage) },
+      { path: 'falla', loadComponent: () => import('./pages/panic').then((m) => m.PanicPage) },
       { path: 'avisos', loadComponent: () => import('./pages/notices').then((m) => m.NoticesPage) },
       { path: 'cuenta', loadComponent: () => import('./pages/account').then((m) => m.Account) },
       { path: 'comprar', loadComponent: () => import('./pages/buy').then((m) => m.Buy) },

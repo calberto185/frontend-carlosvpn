@@ -79,6 +79,8 @@ export class Buy implements OnInit {
       const [cat, st] = await Promise.all([this.api.get('/api/portal/shop/catalog', { country }), this.api.get('/api/portal/status')]);
       this.cat.set(cat);
       this.subs.set((st.subscriptions || []).filter((x: any) => x.status !== 'revoked'));
+      // Desde el aviso de vencimiento (?renew=<id>): ya marca «sumar días a esta suscripción».
+      const renew = q.get('renew'); if (renew && this.subs().some((x: any) => x.id === renew)) this.forSub = renew;
       const ms = cat.methods || [];
       if (ms.length === 1) this.method = ms[0].id;
       // Llegó con un código de referido y aún no compró: se asocia (el descuento sale solo en la orden).

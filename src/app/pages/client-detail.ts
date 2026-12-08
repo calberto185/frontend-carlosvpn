@@ -124,7 +124,7 @@ const ONLINE_MS = 3 * 60000;
           <div class="overflow-x-auto bg-base-100 rounded-box shadow"><table class="table table-sm">
             <thead><tr><th>{{ 'cd.date' | t }}</th><th>{{ 'subs.plan' | t }}</th><th>{{ 'cd.amount' | t }}</th><th>{{ 'cd.method' | t }}</th><th>{{ 'common.status' | t }}</th><th>{{ 'cd.reference' | t }}</th><th></th></tr></thead>
             <tbody>@for (p of d.payments; track p.id) {
-              <tr><td class="whitespace-nowrap">{{ i18n.date(p.createdAt) }}</td><td>{{ p.plan_id }}</td><td class="whitespace-nowrap">{{ p.amount }} {{ p.currency }}</td>
+              <tr><td class="whitespace-nowrap">{{ i18n.date(p.createdAt) }}</td><td>{{ p.plan_id }}@if (p.plan_snapshot?.duration_days) { <span class="opacity-60"> · {{ p.plan_snapshot.duration_days }} d</span> }@if (p.period?.from) { <div class="text-xs opacity-70 whitespace-nowrap">📅 {{ i18n.day(p.period.from) }} → {{ i18n.day(p.period.to) }}</div> }</td><td class="whitespace-nowrap">{{ p.amount }} {{ p.currency }}</td>
                 <td>{{ p.method_id }}</td><td><span class="badge badge-sm" [class]="payBadge(p.state_effective)">{{ 'st.' + p.state_effective | t }}</span></td><td class="text-xs max-w-48 truncate">{{ p.reference || '—' }}</td><td>@if (p.state === 'paid') { <a class="btn btn-xs" [href]="'/api/receipts/payment/' + p.id + '/pdf'" [title]="'rcpt.download' | t">📄 PDF</a> }</td></tr>
             } @empty { <tr><td colspan="7" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }</tbody>
           </table></div>

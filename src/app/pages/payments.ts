@@ -40,7 +40,7 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
             <tr class="hover cursor-pointer" (click)="detail.set(p); reason.set(''); rejecting.set(false)">
               <td class="whitespace-nowrap text-xs">{{ i18n.date(p.createdAt) }}</td>
               <td>{{ p.client?.name || clientName(p.client_id) }}<div class="text-xs opacity-60">{{ who(p) }}</div><div class="text-xs opacity-60">{{ p.country }} · {{ p.source }}</div></td>
-              <td>{{ nm(p.plan_snapshot?.names) || p.plan_id }}</td>
+              <td>{{ nm(p.plan_snapshot?.names) || p.plan_id }}@if (p.plan_snapshot?.duration_days) { <span class="opacity-60"> · {{ p.plan_snapshot.duration_days }} d</span> }@if (p.period?.from) { <div class="text-xs opacity-70 whitespace-nowrap">📅 {{ i18n.day(p.period.from) }} → {{ i18n.day(p.period.to) }}</div> }</td>
               <td class="whitespace-nowrap font-medium">{{ p.amount }} {{ p.currency }}</td>
               <td>{{ nm(p.method_snapshot?.names) || p.method_id }}@if (p.gateway) { <span class="badge badge-outline badge-xs ms-1">{{ 'meth.automatic' | t }}</span> }</td>
               <td class="whitespace-nowrap"><span class="badge" [class]="badge(p.state_effective)">{{ 'st.' + p.state_effective | t }}</span>

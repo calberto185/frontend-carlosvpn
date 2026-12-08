@@ -135,6 +135,7 @@ const GB = 1024 ** 3;
         <p class="text-sm opacity-70 mb-3">
           @if (row?.client) { {{ contact(row.client) }} · }
           {{ s.label || '—' }} · {{ 'subs.expires' | t }}: {{ i18n.day(s.expires_at) }} ({{ rel(s.expires_at) }}) · {{ 'subs.plan' | t }}: {{ planName(row?.plan) || s.plan_id || '—' }}
+          @if (s.limits?.hwid_limit != null || s.limits?.traffic_gb != null) { <div class="text-xs mt-1"><span class="badge badge-sm badge-outline">⚙️ @if (s.limits.hwid_limit != null) { {{ s.limits.hwid_limit }} 📱 } @if (s.limits.traffic_gb != null) { · {{ s.limits.traffic_gb || '∞' }} GB }</span></div> }
           @if (s.credit; as cr) {
             <div class="text-xs mt-1"><span class="badge badge-warning badge-sm">🧾 {{ 'subs.creditBadge' | t }}: {{ cr.days }} {{ 'common.days' | t }}</span>
               <span class="opacity-70 ms-1">{{ 'subs.creditFrom' | t }} {{ i18n.day(cr.from) }} · {{ cr.by }}</span>@if (cr.note) { <span class="italic ms-1">“{{ cr.note }}”</span> }</div>
