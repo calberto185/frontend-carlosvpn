@@ -20,6 +20,7 @@ import { I18n, LangPicker, TPipe } from '../core/i18n';
             @if (s.info().slogan) { <p class="text-sm opacity-80">{{ s.info().slogan }}</p> }
             <p class="text-sm opacity-70">{{ 'login.subtitle' | t }}</p>
           </div>
+          @if (closed && !error()) { <div role="status" class="alert alert-info text-sm py-2">{{ 'login.closed' | t }}</div> }
           @if (error()) { <div role="alert" class="alert alert-error text-sm py-2">{{ error() }}</div> }
 
           @if (step() === 'pw') {
@@ -76,7 +77,8 @@ export class Login implements OnInit, OnDestroy {
   login = ''; password = ''; code = ''; private challenge = '';
   onlyDigits = (v: string) => String(v || '').replace(/\D/g, '').slice(0, 6);
 
-  ngOnInit() { this.s.loadInfo(); }
+  closed = false;
+  ngOnInit() { this.s.loadInfo(); this.closed = this.route.snapshot.queryParamMap.get('cerrada') === '1'; }
   ngOnDestroy() { this.password = ''; }
   private fail(e: unknown) {
     const x = e as ApiError;
