@@ -25,20 +25,25 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
       <select class="select select-bordered select-sm" [(ngModel)]="stage" (change)="load()"><option value="">{{ 'clients.stage' | t }}: {{ 'common.all' | t }}</option>@for (s of stages; track s) { <option [value]="s">{{ 'stage.' + s | t }}</option> }</select>
       <select class="select select-bordered select-sm" [(ngModel)]="state" (change)="load()"><option value="">{{ 'clients.state' | t }}: {{ 'common.all' | t }}</option>@for (s of states; track s) { <option [value]="s">{{ 'cstate.' + s | t }}</option> }</select>
       <button class="btn btn-sm" (click)="load()">{{ 'common.search' | t }}</button>
+      @if (auth.can('clients', 'delete')) {
+        <label class="label cursor-pointer gap-2 ms-auto"><input type="checkbox" class="toggle toggle-sm" [(ngModel)]="erased" (change)="sel.clear(); load()" /><span class="label-text">🧹 {{ 'del.showErased' | t }}</span></label>
+        @if (sel.size) { <button class="btn btn-sm btn-error" (click)="bulkDelete()">🗑 {{ tn('del.bulkBtn', sel.size) }}</button> }
+      }
     </div>
     <div class="overflow-x-auto bg-base-100 rounded-box shadow">
       <table class="table">
-        <thead><tr><th>{{ 'common.name' | t }}</th><th>{{ 'clients.stage' | t }}</th><th>{{ 'clients.state' | t }}</th><th>{{ 'common.tags' | t }}</th><th>{{ 'clients.whatsapp' | t }}</th></tr></thead>
+        <thead><tr>@if (bulk()) { <th class="w-8"><input type="checkbox" class="checkbox checkbox-sm" [checked]="sel.size && sel.size === list().length" (change)="toggleAll($event)" /></th> }<th>{{ 'common.name' | t }}</th><th>{{ 'clients.stage' | t }}</th><th>{{ 'clients.state' | t }}</th><th>{{ 'common.tags' | t }}</th><th>{{ 'clients.whatsapp' | t }}</th></tr></thead>
         <tbody>
           @for (c of list(); track c.id) {
             <tr class="hover cursor-pointer" (click)="detail(c.id)">
+              @if (bulk()) { <td (click)="$event.stopPropagation()"><input type="checkbox" class="checkbox checkbox-sm" [checked]="sel.has(c.id)" (change)="toggle(c.id)" /></td> }
               <td><div class="font-medium">{{ c.name }}</div><div class="text-xs opacity-60">{{ c.email }}</div></td>
               <td><span class="badge badge-outline">{{ 'stage.' + c.pipeline_stage | t }}</span></td>
               <td><span class="badge" [class]="c.state === 'activo' ? 'badge-success' : c.state === 'bloqueado' ? 'badge-error' : c.state === 'suspendido' ? 'badge-warning' : 'badge-ghost'">{{ 'cstate.' + c.state | t }}</span></td>
               <td>@for (t of c.tags; track t) { <span class="badge badge-sm me-1">{{ t }}</span> }</td>
               <td class="text-sm">{{ c.whatsapp || '—' }}</td>
             </tr>
-          } @empty { <tr><td colspan="5" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }
+          } @empty { <tr><td [attr.colspan]="bulk() ? 6 : 5" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }
         </tbody>
       </table>
     </div>
@@ -111,6 +116,19 @@ export class Clients implements OnInit {
   auth = inject(Auth); i18n = inject(I18n);
   langs = LANGS; stages = STAGES; states = STATES; sources = SOURCES;
   list = signal<any[]>([]); modal = signal(false); id = signal(''); notes = signal<any[]>([]); subs = signal<any[]>([]);
+  erased = false; sel = new Set<string>();
+  bulk = () => this.auth.can('clients', 'delete') && !this.erased;
+  tn = (k: string, n: number) => this.i18n.t(k).replace('{n}', String(n));
+  toggle(id: string) { this.sel.has(id) ? this.sel.delete(id) : this.sel.add(id); this.sel = new Set(this.sel); }
+  toggleAll(e: Event) { this.sel = (e.target as HTMLInputElement).checked ? new Set(this.list().map((c) => c.id)) : new Set(); }
+  // Solo se eliminan los que no tienen historial; el resto se salta y se avisa (para esos: «Borrar datos personales» en su ficha).
+  async bulkDelete() {
+    if (!confirm(this.tn('del.bulkAsk', this.sel.size))) return;
+    const r = await this.act.run(() => this.api.post('/api/clients/bulk-delete', { ids: [...this.sel] }));
+    if (!r) return;
+    alert(this.tn('del.bulkDone', r.deleted) + (r.skipped.length ? '\n' + this.tn('del.bulkSkipped', r.skipped.length) : ''));
+    this.sel = new Set(); this.load();
+  }
   q = ''; stage = ''; state = ''; note = ''; form: any = EMPTY(); createAccess = true;
   access = signal<{ id: string; name: string; auto: PortalAccessAuto | null } | null>(null);
   canEdit = () => (this.id() ? this.auth.can('clients', 'update') : this.auth.can('clients', 'create'));
@@ -126,7 +144,7 @@ export class Clients implements OnInit {
   channels = ['telegram', 'whatsapp', 'email']; devices = ['ios', 'android', 'windows', 'macos', 'linux', 'androidtv', 'appletv', 'other']; docTypes = ['DNI', 'RUC', 'CE', 'PAS'];
   zones: string[] = (() => { try { return (Intl as any).supportedValuesOf('timeZone'); } catch { return ['America/Lima', 'Europe/Moscow', 'Asia/Novosibirsk', 'Asia/Vladivostok']; } })();
   async load() {
-    const r = await this.act.run(() => this.api.get('/api/clients', { q: this.q, stage: this.stage, state: this.state }));
+    const r = await this.act.run(() => this.api.get('/api/clients', { q: this.q, stage: this.stage, state: this.state, erased: this.erased ? '1' : undefined }));
     if (r) this.list.set(r.clients);
   }
   async open(id?: string) {

@@ -39,9 +39,11 @@ const ONLINE_MS = 3 * 60000;
         </div>
         <div class="flex gap-2">
           <button class="btn btn-sm btn-ghost" (click)="load(true)">↻ {{ 'cd.refresh' | t }}</button>
-          @if (auth.can('clients', 'update')) { <a class="btn btn-sm" [routerLink]="['/clients']" [queryParams]="{ edit: c.id }">✏️ {{ 'cd.edit' | t }}</a> }
+          @if (auth.can('clients', 'update') && !c.erased) { <a class="btn btn-sm" [routerLink]="['/clients']" [queryParams]="{ edit: c.id }">✏️ {{ 'cd.edit' | t }}</a> }
+          @if (auth.can('clients', 'delete') && !c.erased) { <button class="btn btn-sm btn-ghost text-error" (click)="askDelete()">🗑 {{ 'common.delete' | t }}</button> }
         </div>
       </div>
+      @if (c.erased) { <div class="alert alert-warning mb-4 text-sm">🧹 {{ 'del.erasedBanner' | t }} {{ c.erased_at ? i18n.date(c.erased_at) : '' }}</div> }
 
       <div class="stats stats-vertical sm:stats-horizontal shadow w-full mb-4 bg-base-100">
         <div class="stat"><div class="stat-title">{{ 'cd.activeSubs' | t }}</div><div class="stat-value text-2xl">{{ activeSubs() }}</div><div class="stat-desc">{{ 'cd.nextExpiry' | t }}: {{ nextExpiry() ? i18n.day(nextExpiry()) : '—' }}</div></div>
@@ -149,6 +151,34 @@ const ONLINE_MS = 3 * 60000;
           </div></div>
         }
       }
+      @if (del(); as u) {
+        <div class="modal modal-open" (click)="del.set(null)"><div class="modal-box max-w-lg" (click)="$event.stopPropagation()">
+          @if (u.empty) {
+            <h3 class="font-bold text-lg mb-2">🗑 {{ 'del.removeTitle' | t }}</h3>
+            <p class="text-sm mb-3">{{ 'del.removeText' | t }}@if (u.messages) { {{ ' ' }}{{ tn('del.removeMsgs', u.messages) }} }</p>
+          } @else {
+            <h3 class="font-bold text-lg mb-2">🧹 {{ 'del.eraseTitle' | t }}</h3>
+            <p class="text-sm mb-2">{{ 'del.eraseIntro' | t }}</p>
+            <div class="grid sm:grid-cols-2 gap-2 text-sm mb-3">
+              <div class="bg-error/10 rounded p-2"><div class="font-semibold mb-1">{{ 'del.goes' | t }}</div><ul class="list-disc ms-4">
+                <li>{{ 'del.goes1' | t }}</li><li>{{ 'del.goes2' | t }}</li><li>{{ 'del.goes3' | t }}</li><li>{{ 'del.goes4' | t }}</li></ul></div>
+              <div class="bg-success/10 rounded p-2"><div class="font-semibold mb-1">{{ 'del.stays' | t }}</div><ul class="list-disc ms-4">
+                <li>{{ tn('del.stays1', u.payments) }}</li><li>{{ 'del.stays2' | t }}</li><li>{{ 'del.stays3' | t }}</li></ul></div>
+            </div>
+            @if (u.verifying) { <div class="alert alert-error text-sm mb-3">{{ tn('del.verifying', u.verifying) }}</div> }
+            @if (u.active_subscriptions) {
+              <label class="label cursor-pointer justify-start gap-2 bg-warning/10 rounded p-2 mb-3"><input type="checkbox" class="checkbox checkbox-warning checkbox-sm" [(ngModel)]="revoke" />
+                <span class="label-text">{{ tn('del.active', u.active_subscriptions) }}@if (u.active_until) { ({{ 'del.until' | t }} {{ i18n.day(u.active_until) }}) }. {{ 'del.revokeOk' | t }}</span></label>
+            }
+            <p class="text-xs opacity-70 mb-3">{{ 'del.irreversible' | t }}</p>
+          }
+          <label class="form-control"><span class="label-text">{{ 'del.typeName' | t }} <b>{{ c.name }}</b></span><input class="input input-bordered input-sm" [(ngModel)]="confirmName" autocomplete="off" /></label>
+          <div class="modal-action">
+            <button class="btn" (click)="del.set(null)">{{ 'common.close' | t }}</button>
+            <button class="btn btn-error" [disabled]="!canConfirm(u, c.name)" (click)="doDelete(u)">{{ u.empty ? ('del.removeBtn' | t) : ('del.eraseBtn' | t) }}</button>
+          </div>
+        </div></div>
+      }
       @if (access()) { <app-portal-access [clientId]="c.id" [name]="c.name" (closed)="access.set(false)" (changed)="quiet()" /> }
     } @else { <div class="skeleton h-96 w-full"></div> }`,
 })
@@ -156,6 +186,9 @@ export class ClientDetail implements OnInit, OnDestroy {
   private rt = inject(Realtime); private sub: Subscription | null = null; private soon: ReturnType<typeof setTimeout> | null = null;
   private api = inject(Api); private act = inject(Act); private route = inject(ActivatedRoute); private router = inject(Router);
   auth = inject(Auth); i18n = inject(I18n);
+  del = signal<any>(null); confirmName = ''; revoke = false;
+  tn = (k: string, n: number) => this.i18n.t(k).replace('{n}', String(n));
+  canConfirm = (u: any, name: string) => this.confirmName.trim().toLowerCase() === String(name || '').trim().toLowerCase() && !u.verifying && (!u.active_subscriptions || this.revoke || u.empty);
   d = signal<any>(null); tab = signal<Tab>('summary'); note = signal(''); access = signal(false);
   tabs: { k: Tab; l: string }[] = [{ k: 'summary', l: 'cd.tabSummary' }, { k: 'chat', l: 'cd.tabChat' }, { k: 'subs', l: 'cd.tabSubs' }, { k: 'pays', l: 'cd.tabPays' }, { k: 'activity', l: 'cd.tabActivity' }, { k: 'notes', l: 'cd.tabNotes' }];
   private id = '';
@@ -192,6 +225,21 @@ export class ClientDetail implements OnInit, OnDestroy {
   }
   // Recarga sin indicador de carga (para los avisos en tiempo real).
   async quiet() { try { this.d.set(await this.api.get(`/api/clients/${this.id}/overview`, { lang: this.i18n.lang() })); } catch { /* se verá al recargar */ } }
+  // Borrar: si no tiene historial se elimina del todo; si lo tiene, se borran sus datos personales y queda lo contable.
+  async askDelete() {
+    const u = await this.act.run(() => this.api.get(`/api/clients/${this.id}/usage`));
+    if (!u) return;
+    this.confirmName = ''; this.revoke = false; this.del.set(u);
+  }
+  async doDelete(u: any) {
+    const r = u.empty
+      ? await this.act.run(() => this.api.delete(`/api/clients/${this.id}`), 'del.removed')
+      : await this.act.run(() => this.api.post(`/api/clients/${this.id}/erase`, { confirm: this.confirmName, revoke_active: this.revoke }), 'del.erased');
+    if (!r) return;
+    this.del.set(null);
+    if (!u.empty && (r as any).panel_failed) alert(this.i18n.t('del.panelFailed'));
+    this.router.navigate(['/clients']);
+  }
   openSub(id: string) { this.router.navigate(['/subscriptions'], { queryParams: { open: id } }); }
   async addNote() {
     const text = this.note().trim(); if (!text) return;
