@@ -27,6 +27,7 @@ const NAV = [
           <nav class="hidden md:flex gap-1">
             @for (n of nav; track n.path) { <a class="btn btn-ghost btn-sm text-white" [routerLink]="n.path" routerLinkActive="bg-white/20" [routerLinkActiveOptions]="{ exact: !!n.exact }">{{ n.icon }} {{ n.label | t }}</a> }
           </nav>
+          <a class="btn btn-error btn-sm" routerLink="/falla" [attr.aria-label]="'pn.title' | t" [title]="'pn.title' | t">🚨</a>
           <a class="btn btn-ghost btn-sm text-white indicator" routerLink="/avisos" [attr.aria-label]="'nt.title' | t">🔔@if (live().length) { <span class="indicator-item badge badge-warning badge-xs">{{ live().length }}</span> }</a>
           <p-lang />
         </div>

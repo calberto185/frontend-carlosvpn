@@ -19,6 +19,7 @@ const ONLINE_MS = 3 * 60000;
     </div>
     @if (error()) { <div class="alert alert-warning text-sm mb-3">{{ 'common.error' | t }}</div> }
     @if (data(); as d) {
+      <a class="btn btn-error btn-outline w-full mb-3" routerLink="/falla">🚨 {{ 'pn.title' | t }}</a>
       @if (d.pending_payments) { <div class="alert alert-info text-sm mb-3">⏳ {{ 'vpn.pending' | t }}</div> }
       @for (x of d.subscriptions; track x.id) {
         <div class="card bg-base-100 shadow mb-3"><div class="card-body p-4 gap-3">
