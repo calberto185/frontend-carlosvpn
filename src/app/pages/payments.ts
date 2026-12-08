@@ -14,7 +14,7 @@ const BADGE: Record<string, string> = { pending: 'badge-ghost', verifying: 'badg
 const FBADGE: Record<string, string> = { none: 'badge-warning', processing: 'badge-info', failed: 'badge-error', done: 'badge-success' };
 const REFRESH_MS = 20000;
 const STATES = ['pending', 'verifying', 'paid', 'rejected', 'expired'];
-const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', subscription_id: '', renew_mode: 'new', reference: '', already_paid: false, cash: false, cash_note: '' });
+const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', subscription_id: '', renew_mode: 'new', reference: '', already_paid: false, cash: false, cash_note: '', custom: false, amount: '', currency: 'RUB', days: '', hwid_limit: '', traffic_gb: '' });
 
 @Component({
   selector: 'app-payments',
@@ -182,6 +182,17 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
                 <select class="select select-bordered" name="subscription_id" [(ngModel)]="f.subscription_id"><option value="">{{ 'pay.pick' | t }}</option>@for (s of subsOfClient(); track s.id) { <option [value]="s.id">{{ s.label || s.id.slice(0, 8) }} · {{ 'subs.expires' | t }} {{ i18n.day(s.expires_at) }}</option> }</select></label>
             }
           }
+          <label class="label cursor-pointer justify-start gap-2 sm:col-span-2 py-0"><input type="checkbox" class="toggle toggle-sm" [(ngModel)]="f.custom" /><span class="label-text">{{ 'pay.custom' | t }}</span></label>
+          @if (f.custom) {
+            <div class="sm:col-span-2 grid gap-2 grid-cols-2 sm:grid-cols-5 rounded-box bg-base-200 p-3">
+              <label class="form-control col-span-1"><span class="label-text text-xs">{{ 'pay.customAmount' | t }}</span><input type="number" min="0" step="0.01" class="input input-bordered input-sm" [(ngModel)]="f.amount" /></label>
+              <label class="form-control col-span-1"><span class="label-text text-xs">{{ 'pay.customCurrency' | t }}</span><select class="select select-bordered select-sm" [(ngModel)]="f.currency">@for (c of currencies; track c) { <option [value]="c">{{ c }}</option> }</select></label>
+              <label class="form-control"><span class="label-text text-xs">{{ 'common.days' | t }}</span><input type="number" min="1" class="input input-bordered input-sm" [(ngModel)]="f.days" /></label>
+              <label class="form-control"><span class="label-text text-xs">📱</span><input type="number" min="0" class="input input-bordered input-sm" [(ngModel)]="f.hwid_limit" /></label>
+              <label class="form-control"><span class="label-text text-xs">GB</span><input type="number" min="0" class="input input-bordered input-sm" [(ngModel)]="f.traffic_gb" /></label>
+              <p class="col-span-2 sm:col-span-5 text-xs opacity-70">{{ 'pay.customHint' | t }}</p>
+            </div>
+          }
           <label class="form-control sm:col-span-2"><span class="label-text">{{ 'pay.reference' | t }}</span><input class="input input-bordered" maxlength="200" [(ngModel)]="f.reference" /></label>
           <label class="label cursor-pointer justify-start gap-2 sm:col-span-2"><input type="checkbox" class="toggle toggle-success toggle-sm" [(ngModel)]="f.already_paid" /><span class="label-text">{{ 'pay.alreadyPaid' | t }}</span></label>
           @if (f.already_paid) {
@@ -208,6 +219,7 @@ export class Payments implements OnInit, OnDestroy {
   state = signal(''); q = signal(''); detail = signal<any>(null); modal = signal(false); rejecting = signal(false); reason = signal('');
   f: any = blank();
   canEdit = () => this.auth.can('payments', 'update');
+  currencies = ['RUB', 'USD', 'PEN', 'EUR', 'USDT'];
   canPolicy = () => this.auth.can('settings/payment-methods', 'update');
   manualTypes = ['bank_transfer', 'card', 'mobile_wallet', 'cash', 'crypto_wallet', 'binance_pay', 'bybit_pay', 'sbp', 'other'];
   pol = signal<any>(null); polMethods = signal<any[]>([]);
@@ -302,11 +314,13 @@ export class Payments implements OnInit, OnDestroy {
     this.modal.set(true);
   }
   async create() {
-    const { cash, cash_note, ...rest } = this.f;
+    const { cash, cash_note, custom, amount, currency, days, hwid_limit, traffic_gb, ...rest } = this.f;
+    const opt = (v: any) => (v === '' || v == null ? undefined : Number(v));
+    const manual = custom ? { amount: opt(amount), currency: amount !== '' ? currency : undefined, days: opt(days), hwid_limit: opt(hwid_limit), traffic_gb: opt(traffic_gb) } : {};
     const file = this.f.already_paid && !cash ? this.upFile() : null;
     const withEvidence = this.f.already_paid && (cash || file);
     const b = { ...rest, country: String(this.f.country).toUpperCase(), renew_mode: this.f.renew_mode, subscription_id: this.f.renew_mode === 'new' ? undefined : this.f.subscription_id, reference: this.f.reference || undefined,
-      already_paid: withEvidence ? false : this.f.already_paid };
+      already_paid: withEvidence ? false : this.f.already_paid, ...manual };
     // Con voucher o efectivo: se crea la orden, se adjunta la evidencia y recién se confirma (así el comprobante firmado la incluye).
     const r = await this.act.run(async () => {
       const c = await this.api.post('/api/payments', b);

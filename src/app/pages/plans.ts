@@ -9,7 +9,7 @@ import { I18n, LANGS, TPipe } from '../i18n/i18n';
 const FALLBACK_CURRENCIES = ['USD', 'EUR', 'RUB', 'PEN', 'USDT'];
 const blank = () => ({
   id: '', names: {} as Record<string, string>, descriptions: {} as Record<string, string>, features: {} as Record<string, string>,
-  amount: 0, currency: 'USD', duration_days: 30, trafficMode: 'unlimited', gb: 100, hwid_limit: 3, panel_ids: [] as string[],
+  amount: 0, currency: 'USD', duration_days: 30, trafficMode: 'unlimited', gb: 100, monthlyReset: false, hwid_limit: 3, panel_ids: [] as string[],
   active: false, visible: false, main: false, sort: 0, country_prices: [] as { country: string; amount: number; currency: string }[],
 });
 
@@ -28,7 +28,7 @@ const blank = () => ({
               <td><div class="font-medium">{{ name(p) }}</div><div class="text-xs opacity-60 mono">{{ p.id }}</div></td>
               <td>{{ p.price.amount }} {{ p.price.currency }}@if (p.country_prices?.length) { <span class="badge badge-ghost badge-sm ms-1">+{{ p.country_prices.length }}</span> }</td>
               <td>{{ p.duration_days }} {{ 'common.days' | t }}</td>
-              <td>{{ p.traffic.mode === 'quota' ? p.traffic.gb + ' GB' : ('plans.unlimited' | t) }}</td><td>{{ p.hwid_limit }}</td>
+              <td>{{ p.traffic.mode === 'quota' ? p.traffic.gb + ' GB' + (p.traffic.monthly_reset ? (' / ' + ('plans.perMonth' | t)) : '') : ('plans.unlimited' | t) }}</td><td>{{ p.hwid_limit }}</td>
               <td><span class="badge" [class]="p.active ? 'badge-success' : 'badge-ghost'">{{ p.active ? ('plans.active' | t) : '—' }}</span>
                 @if (p.visible) { <span class="badge badge-info ms-1">👁</span> } @if (p.main) { <span class="badge badge-warning ms-1">★</span> }</td>
             </tr>
@@ -36,6 +36,27 @@ const blank = () => ({
         </tbody>
       </table>
     </div>
+
+    @if (trial(); as tr) {
+      <div class="card bg-base-100 shadow mt-6"><div class="card-body p-4 gap-3">
+        <div class="flex flex-wrap items-center gap-2"><h2 class="font-semibold grow">🎁 {{ 'trial.title' | t }}</h2>
+          <span class="badge badge-ghost">{{ 'trial.total' | t }}: {{ tr.stats.total }}</span><span class="badge badge-ghost">24 h: {{ tr.stats.last_24h }}</span>
+          <span class="badge badge-success badge-outline">{{ 'trial.converted' | t }}: {{ tr.stats.converted }}@if (tr.stats.total) { ({{ pct(tr.stats) }}%) }</span></div>
+        <p class="text-sm opacity-70">{{ 'trial.help' | t }}</p>
+        <fieldset [disabled]="!auth.can('settings/plans', 'update')" class="grid gap-3 sm:grid-cols-4">
+          <label class="label cursor-pointer justify-start gap-2 sm:col-span-4"><input type="checkbox" class="toggle toggle-success" [(ngModel)]="tf.enabled" /><span class="label-text font-medium">{{ 'trial.enabled' | t }}</span></label>
+          <label class="form-control"><span class="label-text">{{ 'trial.plan' | t }}</span><select class="select select-bordered select-sm" [(ngModel)]="tf.plan_id">@for (p of list(); track p.id) { <option [value]="p.id">{{ name(p) }} ({{ p.id }})</option> }</select></label>
+          <label class="form-control"><span class="label-text">{{ 'trial.days' | t }}</span><input class="input input-bordered input-sm" type="number" min="1" max="14" [(ngModel)]="tf.days" /></label>
+          <label class="form-control"><span class="label-text">{{ 'trial.cap' | t }}</span><input class="input input-bordered input-sm" type="number" min="1" max="1000" [(ngModel)]="tf.daily_cap" /></label>
+          <label class="label cursor-pointer justify-start gap-2 self-end"><input type="checkbox" class="checkbox checkbox-sm" [(ngModel)]="tf.notify_admin" /><span class="label-text">{{ 'trial.notify' | t }}</span></label>
+          <div class="sm:col-span-4 flex flex-wrap gap-4"><span class="label-text opacity-70">{{ 'trial.channels' | t }}:</span>
+            <label class="label cursor-pointer gap-2 p-0"><input type="checkbox" class="checkbox checkbox-sm" [(ngModel)]="tf.web" /><span class="label-text">mivpn</span></label>
+            <label class="label cursor-pointer gap-2 p-0"><input type="checkbox" class="checkbox checkbox-sm" [(ngModel)]="tf.telegram" /><span class="label-text">Telegram</span></label>
+            <label class="label cursor-pointer gap-2 p-0"><input type="checkbox" class="checkbox checkbox-sm" [(ngModel)]="tf.whatsapp" /><span class="label-text">WhatsApp</span></label></div>
+        </fieldset>
+        @if (auth.can('settings/plans', 'update')) { <div class="flex justify-end"><button class="btn btn-primary btn-sm" (click)="saveTrial()">{{ 'common.save' | t }}</button></div> }
+      </div></div>
+    }
 
     @if (modal()) {
       <div class="modal modal-open" (click)="modal.set(false)"><div class="modal-box max-w-4xl" (click)="$event.stopPropagation()">
@@ -47,6 +68,7 @@ const blank = () => ({
           <label class="form-control"><span class="label-text">{{ 'plans.duration' | t }} ({{ 'common.days' | t }})</span><input class="input input-bordered" type="number" min="1" max="3650" [(ngModel)]="f.duration_days" /></label>
           <label class="form-control"><span class="label-text">{{ 'plans.traffic' | t }}</span><select class="select select-bordered" [(ngModel)]="f.trafficMode"><option value="unlimited">{{ 'plans.unlimited' | t }}</option><option value="quota">{{ 'plans.quota' | t }}</option></select></label>
           @if (f.trafficMode === 'quota') { <label class="form-control"><span class="label-text">{{ 'plans.gb' | t }}</span><input class="input input-bordered" type="number" min="1" [(ngModel)]="f.gb" /></label> } @else { <div></div> }
+          @if (f.trafficMode === 'quota') { <label class="label cursor-pointer justify-start gap-2 sm:col-span-3"><input type="checkbox" class="toggle toggle-sm" [(ngModel)]="f.monthlyReset" /><span class="label-text">{{ 'plans.monthlyReset' | t }}</span></label> }
           <label class="form-control"><span class="label-text">{{ 'plans.hwid' | t }}</span><input class="input input-bordered" type="number" min="1" max="50" [(ngModel)]="f.hwid_limit" /></label>
           <div class="sm:col-span-2 flex flex-wrap gap-4 items-end pb-1">
             <label class="label cursor-pointer gap-2"><input type="checkbox" class="toggle toggle-success toggle-sm" [(ngModel)]="f.active" /><span class="label-text">{{ 'plans.active' | t }}</span></label>
@@ -89,12 +111,15 @@ export class Plans implements OnInit {
   langs = LANGS; currencies = signal<string[]>(FALLBACK_CURRENCIES); countryOpts = signal<{ code: string; name: string }[]>([]);
   list = signal<any[]>([]); panels = signal<any[]>([]); modal = signal(false); editing = signal(false); el = signal('es');
   f: any = blank();
+  trial = signal<any>(null); tf: any = {};
+  pct = (st: any) => Math.round((st.converted / st.total) * 100);
   canSave = () => this.auth.can('settings/plans', this.editing() ? 'update' : 'create');
   name = (p: any) => p.names?.[this.i18n.lang()] || p.names?.es || p.names?.en || p.id;
 
   private route = inject(ActivatedRoute);
   async ngOnInit() {
     await this.load();
+    this.loadTrial();
     const edit = this.route.snapshot.queryParamMap.get('edit'); // desde Tienda → «Textos y precios»
     if (edit) { const p = this.list().find((x) => x.id === edit); if (p) this.open(p); }
     // Monedas y países reales del catálogo mundial (si el rol puede verlos).
@@ -104,6 +129,11 @@ export class Plans implements OnInit {
     }
     if (this.auth.can('settings/servers')) { const r = await this.act.run(() => this.api.get('/api/panels')); if (r) this.panels.set(r.panels); }
   }
+  async loadTrial() { const r = await this.api.get('/api/trial-settings').catch(() => null); if (r) { this.trial.set(r); this.tf = { ...r.settings }; } }
+  async saveTrial() {
+    const t = this.tf; const r = await this.act.run(() => this.api.put('/api/trial-settings', { ...t, days: Number(t.days), daily_cap: Number(t.daily_cap) }), 'common.saved');
+    if (r) this.loadTrial();
+  }
   async load() { const r = await this.act.run(() => this.api.get('/api/plans')); if (r) this.list.set(r.plans); }
 
   open(p?: any) {
@@ -111,7 +141,7 @@ export class Plans implements OnInit {
     if (!p) { this.f = blank(); }
     else {
       this.f = { ...blank(), id: p.id, names: { ...p.names }, descriptions: { ...p.descriptions }, amount: p.price.amount, currency: p.price.currency, duration_days: p.duration_days,
-        trafficMode: p.traffic.mode, gb: p.traffic.gb || 100, hwid_limit: p.hwid_limit, panel_ids: [...p.panel_ids], active: !!p.active, visible: !!p.visible, main: !!p.main, sort: p.sort || 0,
+        trafficMode: p.traffic.mode, gb: p.traffic.gb || 100, monthlyReset: !!p.traffic.monthly_reset, hwid_limit: p.hwid_limit, panel_ids: [...p.panel_ids], active: !!p.active, visible: !!p.visible, main: !!p.main, sort: p.sort || 0,
         features: Object.fromEntries(Object.entries(p.features || {}).map(([k, v]) => [k, (v as string[]).join('\n')])),
         country_prices: (p.country_prices || []).map((c: any) => ({ ...c })) };
     }
@@ -124,7 +154,7 @@ export class Plans implements OnInit {
     const f = this.f;
     const body: any = {
       names: f.names, descriptions: f.descriptions, price: { amount: Number(f.amount), currency: f.currency }, duration_days: Number(f.duration_days),
-      traffic: f.trafficMode === 'quota' ? { mode: 'quota', gb: Number(f.gb) } : { mode: 'unlimited' }, hwid_limit: Number(f.hwid_limit), panel_ids: f.panel_ids,
+      traffic: f.trafficMode === 'quota' ? { mode: 'quota', gb: Number(f.gb), ...(f.monthlyReset ? { monthly_reset: true } : {}) } : { mode: 'unlimited' }, hwid_limit: Number(f.hwid_limit), panel_ids: f.panel_ids,
       active: f.active, visible: f.visible, main: f.main, sort: Number(f.sort) || 0,
       features: Object.fromEntries(Object.entries(f.features as Record<string, string>).map(([k, v]) => [k, v.split('\n').map((x) => x.trim()).filter(Boolean)])),
       country_prices: f.country_prices.map((c: any) => ({ country: String(c.country).trim(), amount: Number(c.amount), currency: c.currency })),
