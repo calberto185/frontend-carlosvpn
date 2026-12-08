@@ -10,6 +10,7 @@ import { I18n, TPipe } from '../i18n/i18n';
   imports: [FormsModule, TPipe],
   template: `
     <div class="flex items-center gap-2 mb-1"><h1 class="text-2xl grow">{{ 'panels.title' | t }}</h1>
+      @if (auth.can('settings/servers', 'update')) { <button class="btn btn-sm btn-ghost" [title]="'pl.syncHelp' | t" (click)="syncLabels()">🏷 {{ 'pl.sync' | t }}</button> }
       @if (canManage()) { <button class="btn btn-primary btn-sm" (click)="open()">+ {{ 'srv.new' | t }}</button> }</div>
     <p class="text-sm opacity-60 mb-4">{{ 'panels.cliHint' | t }}</p>
     <div class="overflow-x-auto bg-base-100 rounded-box shadow">
@@ -129,6 +130,11 @@ import { I18n, TPipe } from '../i18n/i18n';
 export class Servers implements OnInit {
   private api = inject(Api); private act = inject(Act);
   auth = inject(Auth); i18n = inject(I18n);
+  // Pone nombre, contacto, plan y tipo en la descripción y la etiqueta de cada usuario en Remnawave.
+  async syncLabels() {
+    const r = await this.act.run(() => this.api.post('/api/panel-labels/sync', { force: true }));
+    if (r) alert(this.i18n.t('pl.syncDone').replace('{u}', String(r.updated)).replace('{f}', String(r.failed)));
+  }
   auto = signal<any>(null); busy = signal(false);
   canAuto = () => this.auth.can('remnawave', 'update');
   list = signal<any[]>([]); result = signal<any>(null); nodeList = signal<any[]>([]); cur = signal('');
