@@ -34,6 +34,7 @@ export const routes: Routes = [
       { path: 'reports', canActivate: [permGuard('reports')], loadComponent: () => import('./pages/reports').then((m) => m.Reports) },
       { path: 'api', canActivate: [permGuard('apidocs')], loadComponent: () => import('./pages/api').then((m) => m.ApiPage) },
       { path: 'campaigns', canActivate: [permGuard('campaigns')], loadComponent: () => import('./pages/campaigns').then((m) => m.Campaigns) },
+      { path: 'notices', canActivate: [permGuard('campaigns')], loadComponent: () => import('./pages/notices').then((m) => m.Notices) },
       { path: 'legal', canActivate: [permGuard('settings/legal')], loadComponent: () => import('./pages/legal-settings').then((m) => m.LegalSettings) },
       { path: 'monitor', canActivate: [permGuard('monitor')], loadComponent: () => import('./pages/monitor').then((m) => m.Monitor) },
       { path: 'calendar', canActivate: [permGuard('calendar')], loadComponent: () => import('./pages/calendar').then((m) => m.Calendar) },

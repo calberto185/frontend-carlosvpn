@@ -135,6 +135,10 @@ const GB = 1024 ** 3;
         <p class="text-sm opacity-70 mb-3">
           @if (row?.client) { {{ contact(row.client) }} · }
           {{ s.label || '—' }} · {{ 'subs.expires' | t }}: {{ i18n.day(s.expires_at) }} ({{ rel(s.expires_at) }}) · {{ 'subs.plan' | t }}: {{ planName(row?.plan) || s.plan_id || '—' }}
+          @if (s.credit; as cr) {
+            <div class="text-xs mt-1"><span class="badge badge-warning badge-sm">🧾 {{ 'subs.creditBadge' | t }}: {{ cr.days }} {{ 'common.days' | t }}</span>
+              <span class="opacity-70 ms-1">{{ 'subs.creditFrom' | t }} {{ i18n.day(cr.from) }} · {{ cr.by }}</span>@if (cr.note) { <span class="italic ms-1">“{{ cr.note }}”</span> }</div>
+          }
           @if (s.origin; as o) {
             <div class="text-xs mt-1 flex flex-wrap gap-2 items-center"><span class="badge badge-sm" [class]="o.reason === 'sale' ? 'badge-success' : o.reason === 'trial' ? 'badge-info' : 'badge-warning'">{{ 'so.r.' + o.reason | t }}</span>
               <span class="opacity-70">{{ o.by }} · {{ i18n.date(o.at) }}</span>@if (o.note) { <span class="italic">“{{ o.note }}”</span> }
@@ -197,6 +201,7 @@ const GB = 1024 ** 3;
             @if (s.status === 'active') { <button class="btn btn-sm btn-warning" (click)="doAction('suspend')">{{ 'subs.suspend' | t }}</button> }
             @else { <button class="btn btn-sm btn-success" (click)="doAction('resume')">{{ 'subs.resume' | t }}</button> }
             <div class="join"><input class="input input-bordered input-sm join-item w-20" type="number" min="1" max="3650" [(ngModel)]="days" /><button class="btn btn-sm join-item" (click)="extend()">{{ 'subs.extend' | t }} ({{ 'common.days' | t }})</button></div>
+            <div class="join" [title]="'subs.creditHint' | t"><input class="input input-bordered input-sm join-item w-16" type="number" min="1" max="60" [(ngModel)]="creditDays" /><input class="input input-bordered input-sm join-item w-40" maxlength="300" [placeholder]="'subs.creditNote' | t" [(ngModel)]="creditNote" /><button class="btn btn-sm btn-warning btn-outline join-item" (click)="credit()">🧾 {{ 'subs.credit' | t }}</button></div>
             @if (auth.can('remnawave', 'update')) { <button class="btn btn-sm" (click)="confirmDo('reset-traffic')">{{ 'subs.resetTraffic' | t }}</button> }
           </div>
         }
@@ -250,7 +255,7 @@ export class Subscriptions implements OnInit, OnDestroy {
   acc = signal<any>(null); accLang = signal<string>(''); sending = signal(false);
   readonly channelList = ['telegram', 'email', 'whatsapp'] as const;
   readonly sendKey: Record<string, string> = { telegram: 'acc.sendTelegram', email: 'acc.sendEmail', whatsapp: 'acc.sendWhatsapp' };
-  days = 30; nf: any = { plan_id: '', client_id: '', label: '', language: 'es' };
+  days = 30; creditDays = 7; creditNote = ''; nf: any = { plan_id: '', client_id: '', label: '', language: 'es' };
   private timer: ReturnType<typeof setInterval> | null = null;
   private now = signal(Date.now());
 
@@ -416,6 +421,11 @@ export class Subscriptions implements OnInit, OnDestroy {
   async extend() {
     const r = await this.act.run(() => this.api.post(`/api/subscriptions/${this.d().id}/extend`, { days: Number(this.days) }), 'common.saved');
     if (r) { this.sync.set(r.panel_sync || []); await this.refreshOne(r.subscription); }
+  }
+  async credit() {
+    if (!confirm(this.i18n.t('subs.creditHint'))) return;
+    const r = await this.act.run(() => this.api.post(`/api/subscriptions/${this.d().id}/credit`, { days: Number(this.creditDays), note: this.creditNote }), 'common.saved');
+    if (r) { this.creditNote = ''; this.sync.set(r.panel_sync || []); await this.refreshOne(r.subscription); }
   }
   async confirmDo(what: 'reset-traffic') {
     if (!confirm(this.i18n.t('common.confirm'))) return;
