@@ -33,14 +33,30 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
         @if (sel.size) { <button class="btn btn-sm btn-error" (click)="bulkDelete()">🗑 {{ tn('del.bulkBtn', sel.size) }}</button> }
       }
     </div>
+    @if (!erased) {
+      <div class="flex flex-wrap gap-2 mb-3">
+        @for (k of svcKeys; track k) {
+          <button class="btn btn-sm" [class.btn-active]="svcF === k" [class.btn-outline]="svcF !== k" (click)="svcF = svcF === k ? '' : k">{{ svcIcon[k] }} {{ 'svc.f.' + k | t }} <span class="badge badge-sm">{{ svcCount(k) }}</span></button>
+        }
+      </div>
+    }
     <div class="overflow-x-auto bg-base-100 rounded-box shadow">
       <table class="table">
-        <thead><tr>@if (bulk()) { <th class="w-8"><input type="checkbox" class="checkbox checkbox-sm" [checked]="sel.size && sel.size === list().length" (change)="toggleAll($event)" /></th> }<th>{{ 'common.name' | t }}</th><th>{{ 'clients.stage' | t }}</th><th>{{ 'clients.state' | t }}</th><th>{{ 'common.tags' | t }}</th><th>{{ 'clients.whatsapp' | t }}</th><th>mivpn</th></tr></thead>
+        <thead><tr>@if (bulk()) { <th class="w-8"><input type="checkbox" class="checkbox checkbox-sm" [checked]="sel.size && sel.size === list().length" (change)="toggleAll($event)" /></th> }<th>{{ 'common.name' | t }}</th><th>{{ 'svc.col' | t }}</th><th>{{ 'clients.stage' | t }}</th><th>{{ 'clients.state' | t }}</th><th>{{ 'common.tags' | t }}</th><th>{{ 'clients.whatsapp' | t }}</th><th>mivpn</th></tr></thead>
         <tbody>
           @for (c of rows(); track c.id) {
             <tr class="hover cursor-pointer" (click)="detail(c.id)">
               @if (bulk()) { <td (click)="$event.stopPropagation()"><input type="checkbox" class="checkbox checkbox-sm" [checked]="sel.has(c.id)" (change)="toggle(c.id)" /></td> }
               <td><div class="font-medium">{{ c.name }}</div><div class="text-xs opacity-60">{{ c.email }}</div></td>
+              <td class="whitespace-nowrap">
+                @if (c.svc; as v) {
+                  <span class="badge badge-sm" [class]="svcCls[v.service]">{{ svcIcon[v.service] }} {{ 'svc.s.' + v.service | t }}@if (v.live > 1) { · {{ v.live }} }</span>
+                  @if (v.courtesy) { <span class="badge badge-sm badge-secondary ms-1">{{ v.no_expiry ? '♾' : '🎁' }}</span> }
+                  @if (v.provisional) { <span class="badge badge-sm badge-warning ms-1">⏳</span> }
+                  @if (v.live) { <div class="text-xs opacity-70 mt-0.5">{{ v.plan || '' }}@if (!v.no_expiry) { · {{ 'svc.until' | t }} {{ i18n.day(v.next_expiry) }} ({{ daysLeft(v.next_expiry) }}) }</div> }
+                  @else if (v.last_expiry && v.service !== 'none') { <div class="text-xs opacity-60 mt-0.5">{{ 'svc.ended' | t }} {{ i18n.day(v.last_expiry) }}</div> }
+                }
+              </td>
               <td><span class="badge badge-outline">{{ 'stage.' + c.pipeline_stage | t }}</span></td>
               <td><span class="badge" [class]="c.state === 'activo' ? 'badge-success' : c.state === 'bloqueado' ? 'badge-error' : c.state === 'suspendido' ? 'badge-warning' : 'badge-ghost'">{{ 'cstate.' + c.state | t }}</span></td>
               <td>@for (t of c.tags; track t) { <span class="badge badge-sm me-1">{{ t }}</span> }</td>
@@ -50,7 +66,7 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
                 @if (auth.can('clients', 'update')) { <button class="btn btn-ghost btn-xs" [title]="'ses.closeClient' | t" (click)="$event.stopPropagation(); closeClient(c)">🔌</button> }
               } @else { <span class="opacity-40">—</span> }</td>
             </tr>
-          } @empty { <tr><td [attr.colspan]="bulk() ? 7 : 6" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }
+          } @empty { <tr><td [attr.colspan]="bulk() ? 8 : 7" class="text-center opacity-60 py-6">{{ 'common.empty' | t }}</td></tr> }
         </tbody>
       </table>
     </div>
@@ -140,7 +156,14 @@ export class Clients implements OnInit, OnDestroy {
   async saveReq(s: any) { const r = await this.act.run(() => this.api.put('/api/portal-contacts-settings', s), 'common.saved'); if (r) this.req.set(null); }
   ses = signal<Record<string, any>>({}); onlyIn = false; private timer: any = null;
   inCount = () => Object.keys(this.ses()).length;
-  rows = () => (this.onlyIn ? this.list().filter((c) => this.ses()[c.id]) : this.list());
+  rows = () => this.list().filter((c) => (!this.onlyIn || this.ses()[c.id]) && (!this.svcF || this.svcMatch(c, this.svcF)));
+  // Servicio de cada cliente: con VPN vigente, en gracia, vencido, suspendido o sin suscripción.
+  svcF = ''; svcKeys = ['with', 'grace', 'expired', 'suspended', 'none'];
+  svcIcon: Record<string, string> = { with: '🟢', active: '🟢', grace: '🟡', expired: '🔴', suspended: '⏸', none: '⚪' };
+  svcCls: Record<string, string> = { active: 'badge-success', grace: 'badge-warning', expired: 'badge-error', suspended: 'badge-neutral', none: 'badge-ghost' };
+  svcMatch = (c: any, k: string) => (k === 'with' ? (c.svc?.live || 0) > 0 : c.svc?.service === k);
+  svcCount = (k: string) => this.list().filter((c) => this.svcMatch(c, k)).length;
+  daysLeft = (v: string) => { const d = Math.ceil((new Date(v).getTime() - Date.now()) / 864e5); return d >= 0 ? this.i18n.t('svc.inDays').replace('{n}', String(d)) : this.i18n.t('svc.agoDays').replace('{n}', String(-d)); };
   async loadSessions() { try { this.ses.set((await this.api.get('/api/client-sessions')).clients || {}); } catch { /* sin permiso o sin red */ } }
   async closeClient(c: any) {
     if (!confirm(this.i18n.t('ses.closeClientAsk').replace('{name}', c.name))) return;
