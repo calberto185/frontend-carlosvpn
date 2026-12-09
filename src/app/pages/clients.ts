@@ -26,6 +26,7 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
       <select class="select select-bordered select-sm" [(ngModel)]="state" (change)="load()"><option value="">{{ 'clients.state' | t }}: {{ 'common.all' | t }}</option>@for (s of states; track s) { <option [value]="s">{{ 'cstate.' + s | t }}</option> }</select>
       <button class="btn btn-sm" (click)="load()">{{ 'common.search' | t }}</button>
       <label class="label cursor-pointer gap-2"><input type="checkbox" class="toggle toggle-success toggle-sm" [(ngModel)]="onlyIn" /><span class="label-text">🟢 {{ 'ses.onlyIn' | t }} ({{ inCount() }})</span></label>
+      @if (auth.can('clients', 'update')) { <button class="btn btn-sm btn-ghost" (click)="openReq()">⚙ {{ 'req.btn' | t }}</button> }
       @if (auth.can('clients', 'update') && inCount()) { <button class="btn btn-sm btn-outline btn-warning" (click)="closeEveryone()">🔌 {{ 'ses.closeAll' | t }}</button> }
       @if (auth.can('clients', 'delete')) {
         <label class="label cursor-pointer gap-2 ms-auto"><input type="checkbox" class="toggle toggle-sm" [(ngModel)]="erased" (change)="sel.clear(); load()" /><span class="label-text">🧹 {{ 'del.showErased' | t }}</span></label>
@@ -53,6 +54,17 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
         </tbody>
       </table>
     </div>
+
+    @if (req(); as r) {
+      <div class="modal modal-open" (click)="req.set(null)"><div class="modal-box max-w-md" (click)="$event.stopPropagation()">
+        <h3 class="font-bold text-lg mb-1">⚙ {{ 'req.title' | t }}</h3>
+        <p class="text-sm opacity-70 mb-3">{{ 'req.help' | t }}</p>
+        <label class="label cursor-pointer justify-start gap-3"><input type="checkbox" class="toggle toggle-primary" [(ngModel)]="r.s.email" /><span class="label-text">📧 {{ 'req.email' | t }}</span></label>
+        <label class="label cursor-pointer justify-start gap-3"><input type="checkbox" class="toggle toggle-primary" [(ngModel)]="r.s.telegram" [disabled]="!r.available.telegram" /><span class="label-text">✈️ Telegram @if (!r.available.telegram) { <span class="opacity-60 text-xs">({{ 'req.noBot' | t }})</span> }</span></label>
+        <label class="label cursor-pointer justify-start gap-3"><input type="checkbox" class="toggle toggle-primary" [(ngModel)]="r.s.whatsapp" /><span class="label-text">💬 WhatsApp</span></label>
+        <div class="modal-action"><button class="btn" (click)="req.set(null)">{{ 'common.close' | t }}</button><button class="btn btn-primary" (click)="saveReq(r.s)">{{ 'common.save' | t }}</button></div>
+      </div></div>
+    }
 
     @if (modal()) {
       <div class="modal modal-open" (click)="close()"><div class="modal-box max-w-3xl" (click)="$event.stopPropagation()">
@@ -123,6 +135,9 @@ export class Clients implements OnInit, OnDestroy {
   langs = LANGS; stages = STAGES; states = STATES; sources = SOURCES;
   list = signal<any[]>([]); modal = signal(false); id = signal(''); notes = signal<any[]>([]); subs = signal<any[]>([]);
   erased = false; sel = new Set<string>();
+  req = signal<any>(null);
+  async openReq() { const r = await this.act.run(() => this.api.get('/api/portal-contacts-settings')); if (r) this.req.set({ s: { ...r.settings }, available: r.available }); }
+  async saveReq(s: any) { const r = await this.act.run(() => this.api.put('/api/portal-contacts-settings', s), 'common.saved'); if (r) this.req.set(null); }
   ses = signal<Record<string, any>>({}); onlyIn = false; private timer: any = null;
   inCount = () => Object.keys(this.ses()).length;
   rows = () => (this.onlyIn ? this.list().filter((c) => this.ses()[c.id]) : this.list());
