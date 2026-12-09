@@ -42,7 +42,15 @@ export const safeNext = (n: string | null | undefined) => (n && n.startsWith('/'
 export const sessionGuard: CanActivateFn = async (_route, state) => {
   const s = inject(Session); const router = inject(Router);
   if (!(s.me() || (await s.load()))) return router.createUrlTree(['/entrar'], { queryParams: state.url && state.url !== '/' ? { next: state.url } : {} });
-  return s.me()?.must_change ? router.parseUrl('/clave') : true; // clave temporal: primero cambiarla
+  if (s.me()?.must_change) return router.parseUrl('/clave'); // clave temporal: primero cambiarla
+  return s.me()?.contacts_complete === false ? router.parseUrl('/completar') : true; // faltan correo, Telegram o WhatsApp
+};
+// /completar: solo con sesión y si de verdad le faltan datos.
+export const contactsGuard: CanActivateFn = async () => {
+  const s = inject(Session); const router = inject(Router);
+  if (!(s.me() || (await s.load()))) return router.parseUrl('/entrar');
+  if (s.me()?.must_change) return router.parseUrl('/clave');
+  return s.me()?.contacts_complete === false ? true : router.parseUrl('/');
 };
 // /clave: solo con sesión y si de verdad tiene que cambiarla.
 export const mustChangeGuard: CanActivateFn = async () => {

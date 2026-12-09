@@ -16,6 +16,7 @@ export const portalInterceptor: HttpInterceptorFn = (req, next) => {
       const pub = ['/entrar', '/activar', '/registro', '/recuperar', '/apps', '/verificar'].some((p) => router.url.startsWith(p));
       if (e.status === 401 && !open.some((p) => req.url.startsWith(p)) && !pub) router.navigateByUrl('/entrar');
       if (e.status === 403 && e.error?.error === 'must_change_password' && !router.url.startsWith('/clave')) router.navigateByUrl('/clave');
+      if (e.status === 428 && e.error?.error === 'contacts_required' && !router.url.startsWith('/completar')) router.navigateByUrl('/completar');
     },
   }));
 };
