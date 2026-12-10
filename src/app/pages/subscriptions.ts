@@ -215,6 +215,42 @@ const GB = 1024 ** 3;
         }
 
         @if (auth.can('subscriptions', 'update') && s.status !== 'revoked') {
+          @if (s.pending_plan) {
+            <div class="alert alert-info text-sm mt-4 py-2">🔄 {{ 'pc.pending' | t }} <b>{{ planNameById(s.pending_plan.plan_id) }}</b>
+              <button class="btn btn-xs btn-ghost" (click)="cancelPending(s)">✕ {{ 'common.cancel' | t }}</button></div>
+          }
+          @if (pcF(); as c) {
+            <div class="rounded-box border border-info p-3 mt-4 grid gap-2">
+              <div class="font-semibold">🔄 {{ 'pc.title' | t }} <span class="font-normal opacity-70">({{ 'pc.now' | t }}: {{ planName(row?.plan) || s.plan_id }})</span></div>
+              <label class="form-control"><span class="label-text text-xs">{{ 'pc.to' | t }}</span>
+                <select class="select select-bordered select-sm" [(ngModel)]="c.plan_id" (ngModelChange)="loadQuote(s)"><option value="">—</option>@for (p of pcPlans(); track p.id) { @if (p.id !== s.plan_id) { <option [value]="p.id">{{ planName(p) }} — {{ p.price.amount }} {{ p.price.currency }} · {{ p.hwid_limit }} 📱</option> } }</select></label>
+              @if (c.q; as q) {
+                <div class="text-sm bg-base-200 rounded p-2">
+                  <div>{{ q.from_name }} → <b>{{ q.to_name }}</b> · 📱 {{ q.devices.from ?? '—' }} → {{ q.devices.to }} · {{ (q.direction === 'up' ? 'pc.up' : 'pc.down') | t }}</div>
+                  @if (q.direction === 'up' && q.amount != null) { <div>{{ 'pc.diff' | t }}: <b>{{ q.amount }} {{ q.currency }}</b> <span class="opacity-70">({{ q.days_left }} {{ 'common.days' | t }} · {{ 'pc.formula' | t }})</span></div> }
+                  @if (q.direction === 'up' && q.no_prorate) { <div class="text-warning">{{ 'pc.noProrate' | t }}</div> }
+                  @if (q.direction === 'down') { <div class="opacity-80">{{ 'pc.downHelp' | t }}</div> }
+                </div>
+                <div class="flex flex-wrap gap-3">
+                  @if (q.direction === 'up') { <label class="label cursor-pointer gap-2 py-0"><input type="radio" class="radio radio-sm" name="pcmode" value="charge" [(ngModel)]="c.mode" /><span class="label-text">💳 {{ 'pc.mCharge' | t }}</span></label> }
+                  <label class="label cursor-pointer gap-2 py-0"><input type="radio" class="radio radio-sm" name="pcmode" value="renewal" [(ngModel)]="c.mode" /><span class="label-text">📅 {{ 'pc.mRenewal' | t }}</span></label>
+                  @if (auth.isAdmin()) { <label class="label cursor-pointer gap-2 py-0"><input type="radio" class="radio radio-sm" name="pcmode" value="free" [(ngModel)]="c.mode" /><span class="label-text">🎁 {{ 'pc.mFree' | t }}</span></label> }
+                </div>
+                @if (c.mode === 'charge') {
+                  <div class="grid sm:grid-cols-3 gap-2">
+                    <label class="form-control sm:col-span-2"><span class="label-text text-xs">{{ 'pc.method' | t }}</span>
+                      <select class="select select-bordered select-sm" [(ngModel)]="c.method_id"><option value="">—</option>@for (m of pcMethods(); track m.id) { <option [value]="m.id">{{ m.names?.es || m.names?.en || m.id }}</option> }</select></label>
+                    <label class="form-control"><span class="label-text text-xs">{{ 'pc.amount' | t }} ({{ q.currency }})</span><input type="number" min="0.01" step="0.01" class="input input-bordered input-sm" [placeholder]="q.amount ?? ''" [(ngModel)]="c.amount" /></label>
+                  </div>
+                  <p class="text-xs opacity-70">{{ 'pc.chargeHelp' | t }}</p>
+                }
+                @if (c.mode === 'free') { <p class="text-xs opacity-70">{{ 'pc.freeHelp' | t }}</p> }
+                @if (c.mode === 'renewal') { <p class="text-xs opacity-70">{{ 'pc.renewalHelp' | t }}</p> }
+              }
+              <div class="flex gap-2 justify-end"><button class="btn btn-sm" (click)="pcF.set(null)">{{ 'common.cancel' | t }}</button>
+                <button class="btn btn-sm btn-primary" [disabled]="!c.q || !c.mode || (c.mode === 'charge' && !c.method_id)" (click)="doPlanChange(s, c)">{{ 'pc.go' | t }}</button></div>
+            </div>
+          }
           @if (editF(); as e) {
             <div class="rounded-box border border-base-300 p-3 mt-4 grid gap-2 sm:grid-cols-2">
               <div class="sm:col-span-2 font-semibold">✏️ {{ 'subs.edit' | t }}</div>
@@ -229,6 +265,7 @@ const GB = 1024 ** 3;
           <label class="label cursor-pointer justify-start gap-2 mt-4 py-0 w-fit"><input type="checkbox" class="checkbox checkbox-sm" [checked]="notifyClient()" (change)="notifyClient.set(!notifyClient())" /><span class="label-text text-sm">🔔 {{ 'subs.notifyClient' | t }}</span></label>
           <div class="flex flex-wrap gap-2 mt-2 items-center">
             @if (!editF()) { <button class="btn btn-sm" (click)="openEdit(s)">✏️ {{ 'subs.edit' | t }}</button> }
+            @if (!pcF()) { <button class="btn btn-sm btn-info btn-outline" (click)="openPlanChange(s)">🔄 {{ 'pc.btn' | t }}</button> }
             @if (s.status === 'active') { <button class="btn btn-sm btn-warning" (click)="doAction('suspend')">{{ 'subs.suspend' | t }}</button> }
             @else { <button class="btn btn-sm btn-success" (click)="doAction('resume')">{{ 'subs.resume' | t }}</button> }
             <div class="join"><input class="input input-bordered input-sm join-item w-20" type="number" min="1" max="3650" [(ngModel)]="days" /><button class="btn btn-sm join-item" (click)="extend()">{{ 'subs.extend' | t }} ({{ 'common.days' | t }})</button></div>
@@ -458,6 +495,34 @@ export class Subscriptions implements OnInit, OnDestroy {
   cancelDelete() { this.delOpen.set(false); this.delText.set(''); this.delFailed.set([]); }
   private async refreshOne(s: any) { const keep = this.d()?.url; this.d.set({ ...this.d(), ...s, url: keep }); await this.load(); this.loadLive(true); }
   notifyClient = signal(true); editF = signal<any>(null);
+  // ---- Cambiar de plan (mismo enlace): subir cobrando la diferencia, bajar al renovar o sin cobro (admin) ----
+  pcF = signal<any>(null); pcPlans = signal<any[]>([]); pcMethods = signal<any[]>([]);
+  planNameById = (id: string) => this.planName(this.pcPlans().find((p) => p.id === id)) || id;
+  async openPlanChange(s: any) {
+    const [p, m] = await Promise.all([this.api.get('/api/plans').catch(() => null), this.api.get('/api/payment-methods').catch(() => null)]);
+    this.pcPlans.set(((p && p.plans) || []).filter((x: any) => x.active));
+    this.pcMethods.set(((m && m.methods) || []).filter((x: any) => x.active && ['bank_transfer', 'card', 'mobile_wallet', 'cash', 'crypto_wallet', 'binance_pay', 'bybit_pay', 'sbp', 'other'].includes(x.type)));
+    this.pcF.set({ plan_id: '', mode: '', method_id: '', amount: '', q: null });
+  }
+  async loadQuote(s: any) {
+    const c = this.pcF(); if (!c || !c.plan_id) { this.pcF.set({ ...c, q: null }); return; }
+    const q = await this.act.run(() => this.api.get(`/api/subscriptions/${s.id}/plan-quote`, { plan_id: c.plan_id }));
+    this.pcF.set({ ...c, q, mode: q ? (q.direction === 'up' ? 'charge' : 'renewal') : '', amount: '' });
+  }
+  async doPlanChange(s: any, c: any) {
+    const body: any = { plan_id: c.plan_id, mode: c.mode, notify: this.notifyClient() };
+    if (c.mode === 'charge') { body.method_id = c.method_id; if (c.amount !== '' && c.amount != null) { body.amount = Number(c.amount); body.currency = c.q.currency; } }
+    const r: any = await this.act.run(() => this.api.post(`/api/subscriptions/${s.id}/change-plan`, body), c.mode === 'charge' ? 'pc.charged' : 'common.saved');
+    if (!r) return;
+    this.pcF.set(null);
+    if (r.over) alert(this.i18n.t('pc.over').replace('{n}', String(r.devices)));
+    if (r.panel_failed) alert(this.i18n.t('ses.panelFailed'));
+    await this.refreshAll(); await this.openDetail(s.id);
+  }
+  async cancelPending(s: any) {
+    const r = await this.act.run(() => this.api.delete(`/api/subscriptions/${s.id}/pending-plan`), 'common.saved');
+    if (r) { await this.refreshAll(); await this.openDetail(s.id); }
+  }
   openEdit(s: any) { this.editF.set({ label: s.label || '', hwid_limit: s.limits?.hwid_limit ?? '', traffic_gb: s.limits?.traffic_gb ?? '', note: s.admin_note || '' }); }
   async saveEdit(e: any) {
     const num = (v: any) => (v === '' || v == null ? undefined : Number(v));
