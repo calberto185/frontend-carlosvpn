@@ -82,6 +82,7 @@ const blank = () => ({ client_id: '', plan_id: '', country: '', method_id: '', s
             <dt class="opacity-60">{{ 'pay.proofReceipt' | t }}</dt><dd><a class="btn btn-xs" [href]="'/api/receipts/proof/' + p.id + '/pdf'">📄 {{ 'pay.proofReceiptDl' | t }}</a></dd>
           }
           @if (p.gateway?.url) { <dt class="opacity-60">{{ 'pay.gatewayLink' | t }}</dt><dd><a class="link break-all" [href]="p.gateway.url" target="_blank" rel="noopener noreferrer">{{ p.gateway.provider }}</a></dd> }
+          @if (p.renew_mode === 'upgrade') { <dt class="opacity-60">{{ 'pay.mode' | t }}</dt><dd>⬆️ {{ 'pc.payMode' | t }}@if (p.upgrade) { <span class="opacity-70"> · {{ p.upgrade.from_plan }} → {{ p.upgrade.to_plan }} · {{ p.upgrade.days_left }} {{ 'common.days' | t }}</span> }</dd> }
           @if (p.renew_mode === 'keep' || p.renew_mode === 'replace') { <dt class="opacity-60">{{ 'pay.mode' | t }}</dt><dd>{{ (p.renew_mode === 'keep' ? 'pay.modeKeep' : 'pay.modeReplace') | t }}@if (p.replaces_subscription_id) { <span class="opacity-60"> · {{ 'pay.replaces' | t }} <span class="mono">{{ p.replaces_subscription_id.slice(0, 8) }}</span></span> }</dd> }
           @if (p.period?.from || p.coverage) {
             @let cv = p.period?.from ? p.period : p.coverage;
