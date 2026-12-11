@@ -45,6 +45,14 @@ const same = (a: Texts, b: Texts) => { const x = clean(a), y = clean(b); return 
           <span class="label-text-alt opacity-70 mt-1">{{ 'set.subTitleHint' | t }} ({{ count() }}/{{ max() }})</span>
           <span class="label-text-alt opacity-60">{{ 'set.default' | t }} <span class="mono">{{ defaults().sub_title || ('common.none' | t) }}</span></span>
         </label>
+        <div class="form-control">
+          <span class="label-text font-medium">{{ 'set.titleMode' | t }}</span>
+          <div class="flex flex-col gap-1 mt-1">
+            <label class="label cursor-pointer justify-start gap-2 py-0"><input type="radio" class="radio radio-sm" name="tmode" [disabled]="!canEdit()" [checked]="titleMode() === 'name'" (change)="titleMode.set('name')" /><span class="label-text">{{ 'set.titleName' | t }} <span class="opacity-60 mono text-xs">{{ exampleTitle() }}</span></span></label>
+            <label class="label cursor-pointer justify-start gap-2 py-0"><input type="radio" class="radio radio-sm" name="tmode" [disabled]="!canEdit()" [checked]="titleMode() === 'brand'" (change)="titleMode.set('brand')" /><span class="label-text">{{ 'set.titleBrand' | t }}</span></label>
+          </div>
+          <span class="label-text-alt opacity-70 mt-1">{{ 'set.titleHint' | t }}</span>
+        </div>
 
         <div class="form-control">
           <div class="flex items-center gap-2">
@@ -163,6 +171,8 @@ export class Settings implements OnInit {
   listModes: ListMode[] = ['user', 'expanded', 'locked'];
   themeModes: ThemeMode[] = ['none', 'custom', 'reset'];
   list = signal<ListMode>('user');
+  titleMode = signal<'name' | 'brand'>('name');
+  exampleTitle = () => `${((this.f().sub_title.trim() || this.defaults().sub_title || 'VPN').split('|')[0] || '').trim()} · Margarita Salazar`;
   themeMode = signal<ThemeMode>('none');
   themeText = signal('');
   happProvider = signal(true);
@@ -174,7 +184,7 @@ export class Settings implements OnInit {
   dirty = computed(() => {
     const s = this.saved(); const f = this.f();
     return !!s && (FIELDS.some((k) => f[k].trim() !== (s[k] || '')) || !same(this.ann(), s.announce || {}) || !same(this.apps(), s.apps || {})
-      || this.list() !== (s.happ_list || 'user') || this.themeMode() !== (s.happ_theme_mode || 'none') || this.themeChanged());
+      || this.list() !== (s.happ_list || 'user') || this.titleMode() !== ((s as any).sub_title_mode || 'name') || this.themeMode() !== (s.happ_theme_mode || 'none') || this.themeChanged());
   });
   private themeChanged = computed(() => {
     const s = this.saved(); const o = this.themeObj();
@@ -225,6 +235,7 @@ export class Settings implements OnInit {
     this.ann.set({ ...(s.announce || {}) });
     this.apps.set({ ...(s.apps || {}) });
     this.list.set(s.happ_list || 'user');
+    this.titleMode.set((s as any).sub_title_mode === 'brand' ? 'brand' : 'name');
     this.themeMode.set(s.happ_theme_mode || 'none');
     this.themeText.set(s.happ_theme ? JSON.stringify(s.happ_theme, null, 2) : '');
   }
@@ -235,6 +246,7 @@ export class Settings implements OnInit {
     if (!same(this.apps(), s?.apps || {})) (body as Record<string, unknown>)['apps'] = clean(this.apps());
     const extra: Record<string, unknown> = {};
     if (this.list() !== (s?.happ_list || 'user')) extra['happ_list'] = this.list();
+    if (this.titleMode() !== ((s as any)?.sub_title_mode || 'name')) extra['sub_title_mode'] = this.titleMode();
     if (this.themeMode() === 'custom' && this.themeChanged()) extra['happ_theme'] = this.themeObj();
     if (this.themeMode() !== (s?.happ_theme_mode || 'none')) extra['happ_theme_mode'] = this.themeMode();
     Object.assign(body, extra);
