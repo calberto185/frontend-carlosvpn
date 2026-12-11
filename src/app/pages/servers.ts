@@ -116,6 +116,8 @@ import { I18n, TPipe } from '../i18n/i18n';
                 </label> }</div>
             } @else { <p class="text-xs opacity-70 mt-1">{{ 'srv.squadsHint' | t }}</p> }
             @if (!f.squads.length) { <p class="text-xs text-warning mt-2">{{ 'srv.noSquads' | t }}</p> }
+            <p class="text-xs opacity-70 mt-2">{{ 'sq.help' | t }}</p>
+            @if (editing() && f.squads.length) { <button type="button" class="btn btn-xs btn-outline mt-1" (click)="syncSquads()">🔄 {{ 'sq.syncAll' | t }}</button> }
           </div>
           @if (!editing()) { <label class="label cursor-pointer justify-start gap-2 sm:col-span-2"><input type="checkbox" class="checkbox checkbox-sm" name="skip" [(ngModel)]="f.skip_check" /><span class="label-text">{{ 'srv.skip' | t }}</span></label> }
         </div>
@@ -164,7 +166,18 @@ export class Servers implements OnInit {
     const r = await this.act.run(() => (this.editing()
       ? this.api.patch(`/api/panels/${encodeURIComponent(f.id)}`, { ...common, ...(f.clear_caddy ? { clear_caddy: true } : {}) })
       : this.api.post('/api/panels', { ...common, provider: f.provider, id: f.id.trim(), skip_check: !!f.skip_check })), 'common.saved');
-    if (r) { this.f.api_token = ''; this.f.caddy_key = ''; this.modal.set(false); this.load(); }
+    if (r) {
+      const ss = (r as any).squad_sync;
+      if (ss) alert(ss.error ? this.i18n.t('sq.err').replace('{e}', ss.error) : this.sqText(ss));
+      this.f.api_token = ''; this.f.caddy_key = ''; this.modal.set(false); this.load();
+    }
+  }
+  // Squads del servidor → también a los clientes que ya tienen cuenta en él.
+  private sqText = (o: any) => this.i18n.t('sq.done').replace('{u}', String(o.updated)).replace('{n}', String(o.unchanged)).replace('{f}', String(o.failed)) + (o.errors?.length ? `\n${o.errors.join('\n')}` : '');
+  async syncSquads() {
+    if (!confirm(this.i18n.t('sq.ask'))) return;
+    const r: any = await this.act.run(() => this.api.post(`/api/panels/${encodeURIComponent(this.f.id)}/sync-squads`, {}));
+    if (r) alert(this.sqText(r));
   }
   async remove() {
     if (!confirm(this.i18n.t('common.confirm'))) return;
