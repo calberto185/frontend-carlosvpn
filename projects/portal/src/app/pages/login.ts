@@ -4,11 +4,12 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Api, ApiError } from '../core/api';
 import { Session, safeNext } from '../core/session';
 import { I18n, LangPicker, TPipe } from '../core/i18n';
+import { Resend, resendError, waitUntil } from '../core/resend';
 
 // Entrar: 1) correo / teléfono / @usuario / ID de Telegram + contraseña; 2) en un dispositivo nuevo, el código (Telegram o correo).
 @Component({
   selector: 'p-login',
-  imports: [FormsModule, TPipe, LangPicker, RouterLink],
+  imports: [FormsModule, TPipe, LangPicker, RouterLink, Resend],
   template: `
     <div class="min-h-screen flex flex-col items-center justify-center p-4 hero-bg">
       <div class="w-full max-w-sm">
@@ -59,9 +60,11 @@ import { I18n, LangPicker, TPipe } from '../core/i18n';
           } @else {
             <form class="grid gap-3" (ngSubmit)="verify()">
               <p class="text-sm">{{ 'login.codeSent' | t }} <b>{{ sentTo() }}</b>. {{ 'login.codeTtl' | t }}</p>
+              @if (note()) { <div role="status" class="alert alert-success text-sm py-2">{{ note() }}</div> }
               <input class="input input-bordered text-center text-xl sm:text-2xl tracking-[0.3em] sm:tracking-[0.5em] w-full min-w-0 mono" name="code" inputmode="numeric" autocomplete="one-time-code"
                      maxlength="6" pattern="[0-9]{6}" required [(ngModel)]="code" (ngModelChange)="code = onlyDigits($event)" />
               <button class="btn btn-primary" [disabled]="busy() || code.length !== 6">{{ busy() ? '…' : ('login.verify' | t) }}</button>
+              <p-resend [until]="until" [busy]="busy()" (go)="resend()" />
               <button type="button" class="btn btn-ghost btn-sm" (click)="back()">{{ 'login.back' | t }}</button>
             </form>
           }
@@ -95,7 +98,7 @@ export class Login implements OnInit, OnDestroy {
       const r = await this.api.post('/api/portal/login', { login: this.login.trim(), password: this.password });
       if (r.ok) return this.done();
       if (r.mfa) { this.ticket = r.ticket; this.code = ''; this.recovery.set(false); this.step.set('mfa'); return; } // verificación en dos pasos
-      this.challenge = r.challenge; this.sentTo.set(r.sent_to); this.code = ''; this.step.set('code');
+      this.challenge = r.challenge; this.sentTo.set(r.sent_to); this.code = ''; this.until = waitUntil(r.wait_s); this.step.set('code');
     } catch (e) { this.fail(e); } finally { this.busy.set(false); }
   }
   async verify() {
@@ -108,7 +111,16 @@ export class Login implements OnInit, OnDestroy {
     try { await this.api.post('/api/portal/login/mfa', { ticket: this.ticket, code: this.code.trim() }); this.ticket = ''; await this.done(); }
     catch (e) { this.code = ''; this.fail(e); } finally { this.busy.set(false); }
   }
-  back() { this.step.set('pw'); this.code = ''; this.challenge = ''; this.ticket = ''; }
+  back() { this.note.set(''); this.step.set('pw'); this.code = ''; this.challenge = ''; this.ticket = ''; }
+  // «Reenviar código»: uno nuevo por los mismos canales (el anterior deja de valer).
+  until = 0;
+  async resend() {
+    this.busy.set(true); this.error.set('');
+    try { const r = await this.api.post('/api/portal/login/resend', { challenge: this.challenge }); this.code = ''; this.until = waitUntil(r.wait_s); this.note.set(this.i18n.t('rs.sent')); }
+    catch (e: any) { const m = resendError(e, (k) => this.i18n.t(k)); if (m) { this.error.set(m); this.until = waitUntil(e.body?.wait_s); } else this.fail(e); }
+    finally { this.busy.set(false); }
+  }
+  note = signal('');
   next = () => safeNext(this.route.snapshot.queryParamMap.get('next'));
   private route = inject(ActivatedRoute);
   private async done() { this.password = ''; try { sessionStorage.removeItem('cvpn_mfa_snooze'); /* al entrar, vuelve el aviso de 2FA */ } catch { /* */ } await this.s.load(); this.router.navigateByUrl(this.s.me()?.must_change ? '/clave' : this.next()); }

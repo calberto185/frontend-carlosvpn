@@ -38,6 +38,9 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
         @for (k of svcKeys; track k) {
           <button class="btn btn-sm" [class.btn-active]="svcF === k" [class.btn-outline]="svcF !== k" (click)="svcF = svcF === k ? '' : k">{{ svcIcon[k] }} {{ 'svc.f.' + k | t }} <span class="badge badge-sm">{{ svcCount(k) }}</span></button>
         }
+        @if (emailOnlyCount()) {
+          <button class="btn btn-sm" [class.btn-active]="emailOnlyF" [class.btn-outline]="!emailOnlyF" (click)="emailOnlyF = !emailOnlyF" [title]="'cli.emailOnlyHelp' | t">📧 {{ 'cli.emailOnly' | t }} <span class="badge badge-sm">{{ emailOnlyCount() }}</span></button>
+        }
       </div>
     }
     <div class="overflow-x-auto bg-base-100 rounded-box shadow">
@@ -47,7 +50,7 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
           @for (c of rows(); track c.id) {
             <tr class="hover cursor-pointer" (click)="detail(c.id)">
               @if (bulk()) { <td (click)="$event.stopPropagation()"><input type="checkbox" class="checkbox checkbox-sm" [checked]="sel.has(c.id)" (change)="toggle(c.id)" /></td> }
-              <td><div class="font-medium">{{ c.name }}</div><div class="text-xs opacity-60">{{ c.email }}</div></td>
+              <td><div class="font-medium">{{ c.name }}@if (c.contact_pref === 'email_only') { <span class="badge badge-sm badge-ghost ms-1" [title]="'cli.emailOnlyHelp' | t">📧 {{ 'cli.emailOnly' | t }}</span> }</div><div class="text-xs opacity-60">{{ c.email }}</div></td>
               <td class="whitespace-nowrap">
                 @if (c.svc; as v) {
                   <span class="badge badge-sm" [class]="svcCls[v.service]">{{ svcIcon[v.service] }} {{ 'svc.s.' + v.service | t }}@if (v.live > 1) { · {{ v.live }} }</span>
@@ -78,6 +81,14 @@ const EMPTY = () => ({ name: '', email: '', whatsapp: '', telegram_id: '', count
         <label class="label cursor-pointer justify-start gap-3"><input type="checkbox" class="toggle toggle-primary" [(ngModel)]="r.s.email" /><span class="label-text">📧 {{ 'req.email' | t }}</span></label>
         <label class="label cursor-pointer justify-start gap-3"><input type="checkbox" class="toggle toggle-primary" [(ngModel)]="r.s.telegram" [disabled]="!r.available.telegram" /><span class="label-text">✈️ Telegram @if (!r.available.telegram) { <span class="opacity-60 text-xs">({{ 'req.noBot' | t }})</span> }</span></label>
         <label class="label cursor-pointer justify-start gap-3"><input type="checkbox" class="toggle toggle-primary" [(ngModel)]="r.s.whatsapp" /><span class="label-text">💬 WhatsApp</span></label>
+        <div class="divider my-1"></div>
+        <div class="font-semibold text-sm">{{ 'req.rule' | t }}</div>
+        @for (k of ruleKeys; track k) {
+          <label class="label cursor-pointer justify-start gap-3 items-start"><input type="radio" class="radio radio-primary radio-sm mt-1" name="rule" [value]="k" [(ngModel)]="r.s.rule" /><span class="label-text">{{ 'req.rule.' + k | t }}</span></label>
+        }
+        <label class="form-control mt-2"><span class="label-text">🎁 {{ 'req.bonus' | t }}</span>
+          <input class="input input-bordered input-sm w-28" type="number" min="0" max="30" [(ngModel)]="r.s.bonus_days" />
+          <span class="label-text-alt opacity-70 mt-1">{{ 'req.bonusHelp' | t }}</span></label>
         <div class="modal-action"><button class="btn" (click)="req.set(null)">{{ 'common.close' | t }}</button><button class="btn btn-primary" (click)="saveReq(r.s)">{{ 'common.save' | t }}</button></div>
       </div></div>
     }
@@ -153,10 +164,13 @@ export class Clients implements OnInit, OnDestroy {
   erased = false; sel = new Set<string>();
   req = signal<any>(null);
   async openReq() { const r = await this.act.run(() => this.api.get('/api/portal-contacts-settings')); if (r) this.req.set({ s: { ...r.settings }, available: r.available }); }
-  async saveReq(s: any) { const r = await this.act.run(() => this.api.put('/api/portal-contacts-settings', s), 'common.saved'); if (r) this.req.set(null); }
+  async saveReq(s: any) { const r = await this.act.run(() => this.api.put('/api/portal-contacts-settings', { ...s, bonus_days: Number(s.bonus_days) || 0 }), 'common.saved'); if (r) this.req.set(null); }
   ses = signal<Record<string, any>>({}); onlyIn = false; private timer: any = null;
   inCount = () => Object.keys(this.ses()).length;
-  rows = () => this.list().filter((c) => (!this.onlyIn || this.ses()[c.id]) && (!this.svcF || this.svcMatch(c, this.svcF)));
+  rows = () => this.list().filter((c) => (!this.onlyIn || this.ses()[c.id]) && (!this.svcF || this.svcMatch(c, this.svcF)) && (!this.emailOnlyF || c.contact_pref === 'email_only'));
+  // Clientes que eligieron «No uso Telegram ni WhatsApp» en mivpn: solo se les puede avisar por correo.
+  emailOnlyF = false; emailOnlyCount = () => this.list().filter((c) => c.contact_pref === 'email_only').length;
+  ruleKeys = ['one_or_email', 'one', 'both'];
   // Servicio de cada cliente: con VPN vigente, en gracia, vencido, suspendido o sin suscripción.
   svcF = ''; svcKeys = ['with', 'grace', 'expired', 'suspended', 'none'];
   svcIcon: Record<string, string> = { with: '🟢', active: '🟢', grace: '🟡', expired: '🔴', suspended: '⏸', none: '⚪' };
