@@ -7,6 +7,8 @@ import { Realtime } from '../core/realtime';
 import { Subscription } from 'rxjs';
 import { Act } from './act';
 import { I18n, TPipe } from '../i18n/i18n';
+import { Ticks } from './ticks';
+import { Sound } from '../core/sound';
 
 // Los mensajes llegan en tiempo real (WebSocket). El repaso es de respaldo: cada 30 s con el socket conectado, cada 4 s sin él.
 const POLL_LIVE_MS = 30000, POLL_OFFLINE_MS = 4000;
@@ -15,7 +17,7 @@ const POLL_LIVE_MS = 30000, POLL_OFFLINE_MS = 4000;
 // Es la misma conversación que un admin puede llevar desde el bot: cualquiera de los dos lados puede continuarla.
 @Component({
   selector: 'app-client-chat',
-  imports: [FormsModule, TPipe],
+  imports: [FormsModule, TPipe, Ticks],
   template: `
     @if (data(); as d) {
       <div class="flex flex-col h-full min-h-0">
@@ -25,22 +27,27 @@ const POLL_LIVE_MS = 30000, POLL_OFFLINE_MS = 4000;
             <span class="text-xs opacity-70 grow">{{ 'msg.owner' | t }}: {{ d.open.mine ? ('msg.you' | t) : d.open.name }}</span>
             @if (auth.can('messages', 'update')) { <button class="btn btn-xs btn-outline btn-error" (click)="closeChat()">{{ 'msg.close' | t }}</button> }
           } @else { <span class="text-xs opacity-70 grow">{{ 'msg.noOpen' | t }}</span> }
+          <button class="btn btn-ghost btn-xs" [title]="(sound.on() ? 'chat.soundOff' : 'chat.soundOn') | t" (click)="sound.toggle()">{{ sound.on() ? '🔔' : '🔕' }}</button>
           <button class="btn btn-ghost btn-xs" [attr.aria-label]="'common.refresh' | t" (click)="load()">↻</button>
         </div>
 
-        <div #scroller class="grow min-h-0 overflow-y-auto py-3 space-y-2">
+        <div #scroller class="grow min-h-0 overflow-y-auto py-3 px-2 space-y-1.5 rounded-box" style="background:#efeae2">
           @for (m of d.messages; track m.id; let i = $index) {
             @if (m.conversation_id && m.conversation_id !== d.messages[i - 1]?.conversation_id) {
               <div class="divider text-xs opacity-60 my-1">{{ 'msg.convStart' | t }} · {{ convOwner(m.conversation_id) }} · {{ i18n.date(convOf(m.conversation_id)?.opened_at) }}</div>
             }
+            @if (day(m.at) !== day(d.messages[i - 1]?.at)) { <div class="flex justify-center my-2"><span class="text-[11px] px-3 py-1 rounded-lg shadow-sm" style="background:#fff;color:#54656f">{{ dayLabel(m.at) }}</span></div> }
             <div class="flex group" [class.justify-end]="m.direction === 'out'">
-              <div class="max-w-[80%] rounded-2xl px-3 py-2 text-sm shadow-sm" [class]="m.direction === 'out' ? 'bg-primary text-primary-content rounded-br-sm' : 'bg-base-200 rounded-bl-sm'">
+              <div class="max-w-[80%] rounded-lg px-2.5 pt-1.5 pb-1 text-sm shadow-sm" style="color:#111b21" [style.background]="m.direction === 'out' ? '#d9fdd3' : '#ffffff'" [class.rounded-tr-none]="m.direction === 'out'" [class.rounded-tl-none]="m.direction !== 'out'">
+                @if (m.direction === 'out') { <div class="text-[11px] font-semibold" style="color:#1fa855">{{ m.by_name }}</div> }
                 @if (m.media) { <div class="italic opacity-80">{{ 'msg.media' | t }}</div> }
-                @if (m.text) { <div class="whitespace-pre-wrap break-words">{{ m.text }}</div> }
-                <div class="text-[10px] opacity-60 mt-1 flex gap-2 items-center">
-                  <span>{{ m.direction === 'out' ? m.by_name : d.client.name }}</span><span>{{ time(m.at) }}</span>
+                @if (m.text) { <span class="whitespace-pre-wrap break-words">{{ m.text }}</span> }
+                <span class="float-right ms-3 mt-1 flex gap-1 items-center text-[10.5px]" style="color:#667781">
                   @if (auth.can('messages', 'delete')) { <button class="opacity-0 group-hover:opacity-100 hover:text-error" [title]="'common.delete' | t" (click)="removeMsg(m)">🗑</button> }
-                </div>
+                  @if (m.channel && m.channel !== 'web') { <span [title]="m.channel">{{ m.channel === 'whatsapp' ? '🟢' : m.channel === 'telegram' ? '✈️' : '' }}</span> }
+                  <span>{{ hhmm(m.at) }}</span>
+                  @if (m.direction === 'out') { <app-ticks [status]="m.status" [title]="('chat.st.' + m.status) | t" /> }
+                </span>
               </div>
             </div>
             @if (m.conversation_id && convOf(m.conversation_id)?.closed_at && m.conversation_id !== d.messages[i + 1]?.conversation_id) {
@@ -85,6 +92,14 @@ const POLL_LIVE_MS = 30000, POLL_OFFLINE_MS = 4000;
 })
 export class ClientChat implements OnInit, OnChanges, OnDestroy {
   private api = inject(Api); private act = inject(Act); private attention = inject(Attention); private rt = inject(Realtime);
+  sound = inject(Sound);
+  // Hora (HH:MM) y separadores de día, como en WhatsApp.
+  hhmm = (v: string) => new Date(v).toLocaleTimeString(this.i18n.lang(), { hour: '2-digit', minute: '2-digit' });
+  day = (v?: string) => (v ? new Date(v).toDateString() : '');
+  dayLabel = (v: string) => { const d = new Date(v), t = new Date(); const y = new Date(t); y.setDate(t.getDate() - 1);
+    return d.toDateString() === t.toDateString() ? this.i18n.t('chat.today') : d.toDateString() === y.toDateString() ? this.i18n.t('chat.yesterday') : d.toLocaleDateString(this.i18n.lang(), { day: 'numeric', month: 'long', year: 'numeric' }); };
+  // Pestaña en segundo plano: se actualiza sin marcar leído; al volver a la pestaña, se marca.
+  private onVisible = () => { if (!document.hidden) this.load(true); };
   private sub: Subscription | null = null; private lastPoll = 0;
   auth = inject(Auth); i18n = inject(I18n);
   clientId = input.required<string>();
@@ -107,6 +122,7 @@ export class ClientChat implements OnInit, OnChanges, OnDestroy {
   time = (v: string) => { const d = new Date(v); const same = d.toDateString() === new Date().toDateString(); return same ? d.toLocaleTimeString(this.i18n.lang(), { hour: '2-digit', minute: '2-digit' }) : d.toLocaleString(this.i18n.lang(), { dateStyle: 'short', timeStyle: 'short' }); };
 
   ngOnInit() {
+    document.addEventListener('visibilitychange', this.onVisible);
     this.sub = this.rt.events.subscribe((e) => { if ((e.type === 'message' || e.type === 'conversation') && e.client_id === this.clientId()) this.load(true); });
     this.timer = setInterval(() => {
       const every = this.rt.connected() ? POLL_LIVE_MS : POLL_OFFLINE_MS;
@@ -114,13 +130,13 @@ export class ClientChat implements OnInit, OnChanges, OnDestroy {
     }, POLL_OFFLINE_MS);
   }
   ngOnChanges() { this.data.set(null); this.lastCount = -1; this.text.set(''); this.load(); }
-  ngOnDestroy() { if (this.timer) clearInterval(this.timer); this.sub?.unsubscribe(); }
+  ngOnDestroy() { if (this.timer) clearInterval(this.timer); this.sub?.unsubscribe(); document.removeEventListener('visibilitychange', this.onVisible); }
 
   async load(silent = false) {
     const id = this.clientId();
     this.lastPoll = Date.now();
     try {
-      const r = await this.api.get(`/api/clients/${id}/chat`);
+      const r = await this.api.get(`/api/clients/${id}/chat`, document.hidden ? { peek: '1' } : undefined);
       if (id !== this.clientId()) return;
       this.data.set(r);
       if (r.messages.length !== this.lastCount) { this.lastCount = r.messages.length; this.scrollDown(); this.attention.refresh(); }
