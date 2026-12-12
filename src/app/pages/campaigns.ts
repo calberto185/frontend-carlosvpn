@@ -1,3 +1,4 @@
+import { RichEditor } from '../shared/rich-editor';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../core/api';
@@ -10,7 +11,7 @@ const BADGE: Record<string, string> = { draft: 'badge-ghost', scheduled: 'badge-
 // Panel → Campañas: mensajes promocionales a un grupo de clientes por Telegram, WhatsApp y correo.
 @Component({
   selector: 'app-campaigns',
-  imports: [FormsModule, TPipe],
+  imports: [FormsModule, TPipe, RichEditor],
   template: `
     <div class="flex flex-wrap items-center gap-2 mb-4">
       <h1 class="text-2xl grow">📣 {{ 'camp.title' | t }}</h1>
@@ -70,7 +71,7 @@ const BADGE: Record<string, string> = { draft: 'badge-ghost', scheduled: 'badge-
               <label class="label gap-2 text-xs">{{ 'camp.default' | t }}<select class="select select-bordered select-xs" [(ngModel)]="f.default_lang" [disabled]="!editable()">@for (l of langs; track l.code) { <option [value]="l.code">{{ l.code.toUpperCase() }}</option> }</select></label>
             </div>
             <input class="input input-bordered input-sm" maxlength="150" [ngModel]="msg().subject" (ngModelChange)="setMsg('subject', $event)" [placeholder]="'camp.subject' | t" [disabled]="!editable()" />
-            <textarea class="textarea textarea-bordered h-40" maxlength="3000" [ngModel]="msg().text" (ngModelChange)="setMsg('text', $event)" [placeholder]="'camp.textPh' | t" [disabled]="!editable()"></textarea>
+            <app-rich-editor [value]="msg().text" (valueChange)="setMsg('text', $event)" [vars]="['name']" [placeholder]="'camp.textPh' | t" [disabled]="!editable()" />
             <div class="text-xs opacity-70">{{ 'camp.textHelp' | t }}</div>
           </div></div>
 
