@@ -1875,6 +1875,8 @@ export const ru: Record<Key, string> = {
   "re.undo": "Отменить",
   "re.redo": "Повторить",
   "re.vars": "Вставить:",
+  "camp.starter": "Взять готовый текст…",
+  "camp.starterQ": "Заменить текущий текст выбранным шаблоном?",
   "gw.binancepay.name": "Binance Pay",
   "gw.mercadopago.name": "Mercado Pago",
   "gw.nowpayments.name": "NOWPayments",

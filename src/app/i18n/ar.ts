@@ -1875,6 +1875,8 @@ export const ar: Record<Key, string> = {
   "re.undo": "Undo",
   "re.redo": "Redo",
   "re.vars": "Insert:",
+  "camp.starter": "Use a starter text…",
+  "camp.starterQ": "Replace the current text with the chosen template?",
   "gw.binancepay.name": "Binance Pay",
   "gw.mercadopago.name": "Mercado Pago",
   "gw.nowpayments.name": "NOWPayments",

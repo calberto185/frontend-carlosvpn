@@ -1,4 +1,5 @@
 import { RichEditor } from '../shared/rich-editor';
+import { CAMPAIGN_STARTERS } from '../shared/starters';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../core/api';
@@ -71,7 +72,12 @@ const BADGE: Record<string, string> = { draft: 'badge-ghost', scheduled: 'badge-
               <label class="label gap-2 text-xs">{{ 'camp.default' | t }}<select class="select select-bordered select-xs" [(ngModel)]="f.default_lang" [disabled]="!editable()">@for (l of langs; track l.code) { <option [value]="l.code">{{ l.code.toUpperCase() }}</option> }</select></label>
             </div>
             <input class="input input-bordered input-sm" maxlength="150" [ngModel]="msg().subject" (ngModelChange)="setMsg('subject', $event)" [placeholder]="'camp.subject' | t" [disabled]="!editable()" />
-            <app-rich-editor [value]="msg().text" (valueChange)="setMsg('text', $event)" [vars]="['name']" [placeholder]="'camp.textPh' | t" [disabled]="!editable()" />
+            @if (editable()) {
+              <select class="select select-bordered select-sm w-fit" (change)="useStarter($any($event.target).value); $any($event.target).value = ''">
+                <option value="">📄 {{ 'camp.starter' | t }}</option>@for (s of starters; track s.id) { <option [value]="s.id">{{ s.label }}</option> }
+              </select>
+            }
+            <app-rich-editor [value]="msg().text" (valueChange)="setMsg('text', $event)" [vars]="['name', 'link']" [placeholder]="'camp.textPh' | t" [disabled]="!editable()" />
             <div class="text-xs opacity-70">{{ 'camp.textHelp' | t }}</div>
           </div></div>
 
@@ -140,7 +146,14 @@ export class Campaigns implements OnInit, OnDestroy {
     this.f.segment.langs = [...this.f.segment.langs]; this.f.segment.sources = [...this.f.segment.sources];
     this.ml.set(this.f.default_lang); this.pv.set(null); this.when_ = '';
   }
-  newCampaign() { this.sel.set(null); this.form({ name: '' }); }
+  // Nueva campaña: empieza con un texto de inicio (oferta) en español, inglés y ruso, para no partir en blanco.
+  starters = CAMPAIGN_STARTERS;
+  newCampaign() { this.sel.set(null); const st = CAMPAIGN_STARTERS[0]; this.form({ name: st.label.replace(/^\S+\s/, ''), messages: structuredClone(st.messages) }); }
+  useStarter(id: string) {
+    const st = CAMPAIGN_STARTERS.find((x) => x.id === id); if (!st) return;
+    if (Object.values(this.f.messages || {}).some((m: any) => m && m.text) && !confirm(this.i18n.t('camp.starterQ'))) return;
+    this.f.messages = structuredClone(st.messages); this.ml.set(this.f.default_lang in st.messages ? this.f.default_lang : 'es');
+  }
   open(c: any) { this.sel.set(c); this.form(c); }
   toggle(arr: string[], x: string) { const i = arr.indexOf(x); if (i >= 0) arr.splice(i, 1); else arr.push(x); }
   setMsg(k: 'text' | 'subject', v: string) { const l = this.ml(); this.f.messages[l] = { text: '', subject: '', ...(this.f.messages[l] || {}), [k]: v }; this.ml.set(l); }

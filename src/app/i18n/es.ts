@@ -1876,6 +1876,8 @@ export const es = {
   "re.undo": "Deshacer",
   "re.redo": "Rehacer",
   "re.vars": "Insertar:",
+  "camp.starter": "Usar un texto de inicio…",
+  "camp.starterQ": "¿Reemplazar el texto actual por la plantilla elegida?",
   "gw.binancepay.name": "Binance Pay",
   "gw.mercadopago.name": "Mercado Pago",
   "gw.nowpayments.name": "NOWPayments",
