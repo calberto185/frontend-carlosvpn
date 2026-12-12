@@ -6,6 +6,7 @@ import { Act } from '../shared/act';
 import { I18n, LANGS, TPipe } from '../i18n/i18n';
 import { RichEditor, RICH } from '../shared/rich-editor';
 import { MsgPreview } from '../shared/msg-preview';
+import { BrandInfo } from '../core/brand';
 
 const SAMPLE = `${RICH}<h2>¡Hola, {label}!</h2><p>Así se verán tus avisos, campañas y correos: con tu logo, tus colores y tu firma.</p><p>Tu VPN vence el <b>{date}</b>.</p><p><a class="btn" href="{url}">Renovar ahora</a></p>`;
 
@@ -20,7 +21,55 @@ const SAMPLE = `${RICH}<h2>¡Hola, {label}!</h2><p>Así se verán tus avisos, ca
     <div class="tabs tabs-boxed w-fit mb-4">
       <a class="tab" [class.tab-active]="tab() === 'design'" (click)="tab.set('design'); previewDesign()">🎨 {{ 'md.design' | t }}</a>
       <a class="tab" [class.tab-active]="tab() === 'tpl'" (click)="tab.set('tpl')">📝 {{ 'md.templates' | t }}</a>
+      <a class="tab" [class.tab-active]="tab() === 'bots'" (click)="tab.set('bots'); loadBots()">🤖 {{ 'bp.tab' | t }}</a>
     </div>
+
+    @if (tab() === 'bots' && bp(); as b) {
+      <p class="text-sm opacity-70 mb-3">{{ 'bp.help' | t }}</p>
+      <div class="grid gap-4 xl:grid-cols-2">
+        <div class="card bg-base-100 shadow"><div class="card-body gap-3">
+          <div class="flex items-center gap-2"><h2 class="font-bold text-lg grow">✈️ Telegram</h2>
+            @if (bs()?.telegram?.status === 'connected') { <span class="badge badge-success">@{{ bs().telegram.me?.username }}</span> } @else { <span class="badge badge-ghost">{{ bs()?.telegram?.status || '—' }}</span> }</div>
+          <div class="flex items-center gap-4">
+            <div class="avatar"><div class="w-20 rounded-full bg-base-200">@if (b.telegram.photo) { <img [src]="'/api/msg-assets/' + b.telegram.photo" alt="" /> }</div></div>
+            @if (canEdit()) { <div class="grid gap-1">
+              <label class="btn btn-sm btn-outline" [class.btn-disabled]="busy()">📷 {{ 'bp.upload' | t }}<input type="file" class="hidden" accept="image/*" (change)="photoFile('telegram', $event)" /></label>
+              @if (brand.b().logo_url) { <button type="button" class="btn btn-sm btn-ghost" [disabled]="busy()" (click)="photoLogo('telegram')">🎨 {{ 'bp.useLogo' | t }}</button> }
+            </div> }
+          </div>
+          <div class="join">@for (l of langs; track l.code) { <button type="button" class="btn btn-xs join-item" [class.btn-primary]="bl() === l.code" (click)="bl.set(l.code)">{{ l.code.toUpperCase() }}@if (b.telegram.name[l.code] || b.telegram.about[l.code] || b.telegram.short[l.code]) { ✏️ }</button> }</div>
+          <label class="form-control"><span class="label-text">{{ 'bp.name' | t }} <span class="opacity-50">({{ (b.telegram.name[bl()] || '').length }}/64)</span></span>
+            <input class="input input-bordered input-sm" maxlength="64" [placeholder]="'bp.namePh' | t" [(ngModel)]="b.telegram.name[bl()]" [disabled]="!canEdit()" /></label>
+          <label class="form-control"><span class="label-text">{{ 'bp.short' | t }} <span class="opacity-50">({{ (b.telegram.short[bl()] || '').length }}/120)</span></span>
+            <input class="input input-bordered input-sm" maxlength="120" [placeholder]="'bp.defaultPh' | t" [(ngModel)]="b.telegram.short[bl()]" [disabled]="!canEdit()" /></label>
+          <label class="form-control"><span class="label-text">{{ 'bp.about' | t }} <span class="opacity-50">({{ (b.telegram.about[bl()] || '').length }}/512)</span></span>
+            <textarea class="textarea textarea-bordered textarea-sm" rows="5" maxlength="512" [placeholder]="'bp.defaultPh' | t" [(ngModel)]="b.telegram.about[bl()]" [disabled]="!canEdit()"></textarea></label>
+          <p class="text-xs opacity-60">{{ 'bp.tgNote' | t }}</p>
+          @if (b.applied?.telegram; as a) { <div class="text-xs" [class.text-success]="a.ok" [class.text-warning]="!a.ok">{{ a.ok ? '✓' : '⚠️' }} {{ 'bp.applied' | t }} v{{ a.version }} · {{ i18n.date(a.at) }}@if (a.version < b.version) { · ⏳ {{ 'bp.pending' | t }} }@for (e of a.errors; track $index) { <div>{{ e }}</div> }</div> }
+          @else if (b.version) { <div class="text-xs opacity-70">⏳ {{ 'bp.pending' | t }}</div> }
+        </div></div>
+        <div class="card bg-base-100 shadow"><div class="card-body gap-3">
+          <div class="flex items-center gap-2"><h2 class="font-bold text-lg grow">💬 WhatsApp</h2>
+            @if (bs()?.whatsapp?.status === 'connected') { <span class="badge badge-success">{{ 'bp.connected' | t }}</span> } @else { <span class="badge badge-ghost">{{ bs()?.whatsapp?.status || '—' }}</span> }</div>
+          @if (waProvider() === 'cloud') { <div class="alert alert-info text-xs py-2">{{ 'bp.waCloud' | t }}</div> }
+          <div class="flex items-center gap-4">
+            <div class="avatar"><div class="w-20 rounded-full bg-base-200">@if (b.whatsapp.photo) { <img [src]="'/api/msg-assets/' + b.whatsapp.photo" alt="" /> }</div></div>
+            @if (canEdit() && waProvider() !== 'cloud') { <div class="grid gap-1">
+              <label class="btn btn-sm btn-outline" [class.btn-disabled]="busy()">📷 {{ 'bp.upload' | t }}<input type="file" class="hidden" accept="image/*" (change)="photoFile('whatsapp', $event)" /></label>
+              @if (brand.b().logo_url) { <button type="button" class="btn btn-sm btn-ghost" [disabled]="busy()" (click)="photoLogo('whatsapp')">🎨 {{ 'bp.useLogo' | t }}</button> }
+            </div> }
+          </div>
+          @if (waProvider() !== 'cloud') {
+            <label class="form-control"><span class="label-text">{{ 'bp.name' | t }} <span class="opacity-50">({{ (b.whatsapp.name || '').length }}/25)</span></span>
+              <input class="input input-bordered input-sm" maxlength="25" [(ngModel)]="b.whatsapp.name" [disabled]="!canEdit()" /></label>
+          }
+          <label class="form-control"><span class="label-text">{{ 'bp.waAbout' | t }} <span class="opacity-50">({{ (b.whatsapp.about || '').length }}/139)</span></span>
+            <input class="input input-bordered input-sm" maxlength="139" [(ngModel)]="b.whatsapp.about" [disabled]="!canEdit()" /></label>
+          @if (b.applied?.whatsapp; as a) { <div class="text-xs" [class.text-success]="a.ok" [class.text-warning]="!a.ok">{{ a.ok ? '✓' : '⚠️' }} {{ 'bp.applied' | t }} v{{ a.version }} · {{ i18n.date(a.at) }}@if (a.version < b.version) { · ⏳ {{ 'bp.pending' | t }} }@for (e of a.errors; track $index) { <div>{{ e }}</div> }</div> }
+        </div></div>
+      </div>
+      @if (canEdit()) { <div class="flex justify-end mt-4"><button class="btn btn-primary" [disabled]="busy()" (click)="saveBots()">💾 {{ 'bp.save' | t }}</button></div> }
+    }
 
     @if (tab() === 'design' && d(); as s) {
       <div class="grid gap-4 xl:grid-cols-2">
@@ -110,7 +159,9 @@ const SAMPLE = `${RICH}<h2>¡Hola, {label}!</h2><p>Así se verán tus avisos, ca
 export class Messages implements OnInit {
   private api = inject(Api); private act = inject(Act); private auth = inject(Auth); i18n = inject(I18n);
   langs = LANGS; groups = ['expiry', 'payments', 'changes', 'account'];
-  tab = signal<'design' | 'tpl'>('design');
+  tab = signal<'design' | 'tpl' | 'bots'>('design');
+  brand = inject(BrandInfo);
+  bp = signal<any>(null); bs = signal<any>(null); waProvider = signal('qr'); bl = signal('es'); busy = signal(false);
   d = signal<any>(null); dl = signal(this.i18n.lang() as string || 'es'); dp = signal<any>(null);
   list = signal<any[]>([]); cur = signal<any>(null); lang = signal('es'); tp = signal<any>(null);
   body = ''; subject = '';
@@ -137,6 +188,39 @@ export class Messages implements OnInit {
   }
   private cleanBrand(s: any) { return { ...s, links: s.links === null ? null : s.links.filter((l: any) => l.label && /^(https?:|mailto:|tg:)/i.test(l.url) && l.url.length > 9) }; }
   async saveDesign() { const s = this.d(); const r: any = await this.act.run(() => this.api.put('/api/msg-design/brand', this.cleanBrand(s)), 'common.saved'); if (r) this.previewDesign(); }
+
+  // ---- Perfil de los bots ----
+  async loadBots() {
+    const r: any = await this.act.run(() => this.api.get('/api/msg-design/bot-profile'));
+    if (!r) return;
+    const p = r.profile;
+    this.bp.set({ ...p, telegram: { ...p.telegram, name: { ...p.telegram.name }, about: { ...p.telegram.about }, short: { ...p.telegram.short } }, whatsapp: { ...p.whatsapp } });
+    this.bs.set(r.state); this.waProvider.set(r.wa_provider || 'qr');
+  }
+  async saveBots() {
+    const b = this.bp(); if (!b) return;
+    const r: any = await this.act.run(() => this.api.put('/api/msg-design/bot-profile', { telegram: b.telegram, whatsapp: b.whatsapp }), 'common.saved');
+    if (r) { await this.loadBots(); setTimeout(() => this.loadBots(), 8000); } // los bots lo aplican en segundos
+  }
+  // Foto: se recorta cuadrada y se convierte a JPG (lo que piden Telegram y WhatsApp) antes de subirla.
+  private async toJpg(src: string): Promise<Blob> {
+    const img = new Image(); img.src = src; await img.decode();
+    const n = 640, c = document.createElement('canvas'); c.width = c.height = n;
+    const g = c.getContext('2d')!; g.fillStyle = '#ffffff'; g.fillRect(0, 0, n, n);
+    const k = Math.min(n / img.width, n / img.height) * 0.86, w = img.width * k, h = img.height * k;
+    g.drawImage(img, (n - w) / 2, (n - h) / 2, w, h);
+    return new Promise((ok) => c.toBlob((b) => ok(b!), 'image/jpeg', 0.9));
+  }
+  private async setPhoto(ch: 'telegram' | 'whatsapp', src: string) {
+    this.busy.set(true);
+    try { const r: any = await this.api.upload('/api/msg-design/assets?name=bot.jpg', await this.toJpg(src)); this.bp()[ch].photo = r.id; this.bp.set({ ...this.bp() }); }
+    catch (e: any) { alert(e?.error?.error || e?.message || 'Error'); } finally { this.busy.set(false); }
+  }
+  async photoFile(ch: 'telegram' | 'whatsapp', ev: Event) {
+    const i = ev.target as HTMLInputElement, f = i.files && i.files[0]; i.value = ''; if (!f) return;
+    const url = URL.createObjectURL(f); try { await this.setPhoto(ch, url); } finally { URL.revokeObjectURL(url); }
+  }
+  async photoLogo(ch: 'telegram' | 'whatsapp') { const u = this.brand.b().logo_url; if (u) await this.setPhoto(ch, u); }
 
   // ---- Plantillas ----
   async open(id: string, lang: string) {
