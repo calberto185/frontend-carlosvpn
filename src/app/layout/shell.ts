@@ -35,6 +35,7 @@ const NAV: (NavItem | NavGroup)[] = [
     { path: '/gateways', key: 'settings/payment-methods', label: 'nav.gateways', icon: '⚡' },
     { path: '/countries', key: 'settings/countries', label: 'nav.countries', icon: '🌍' },
     { path: '/brand', key: 'settings/brand', label: 'nav.brand', icon: '🎨' },
+    { path: '/messages', key: 'settings/brand', label: 'nav.msgDesign', icon: '✉️' },
     { path: '/apps', key: 'settings/apps', label: 'nav.apps', icon: '📲' },
     { path: '/shop', key: 'settings/shop', label: 'nav.shop', icon: '🛒' },
     { path: '/legal', key: 'settings/legal', label: 'nav.legal', icon: '📜' },
