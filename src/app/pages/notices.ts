@@ -4,6 +4,7 @@ import { Api } from '../core/api';
 import { Auth } from '../core/auth';
 import { Act } from '../shared/act';
 import { I18n, TPipe } from '../i18n/i18n';
+import { NOTICE_STARTERS } from '../shared/starters';
 
 const LANGS = ['es', 'ru', 'en', 'zh', 'ar', 'hi', 'bn'];
 const KINDS = ['maintenance', 'incident', 'info'];
@@ -77,7 +78,7 @@ const blank = () => ({ kind: 'maintenance', title: {} as any, text: {} as any, a
         <h3 class="font-bold text-lg mb-3">{{ 'nt.new' | t }}</h3>
         <div class="grid gap-3 sm:grid-cols-2">
           <label class="form-control"><span class="label-text">{{ 'nt.kind' | t }}</span>
-            <select class="select select-bordered" [(ngModel)]="x.kind">@for (k of kinds; track k) { <option [value]="k">{{ icon(k) }} {{ 'nt.k.' + k | t }}</option> }</select></label>
+            <select class="select select-bordered" [(ngModel)]="x.kind" (ngModelChange)="kindChanged(x)">@for (k of kinds; track k) { <option [value]="k">{{ icon(k) }} {{ 'nt.k.' + k | t }}</option> }</select></label>
           <div></div>
           <div class="sm:col-span-2">
             <div role="tablist" class="tabs tabs-bordered mb-2">@for (l of langs; track l) { <a role="tab" class="tab" [class.tab-active]="lang() === l" (click)="lang.set(l)">{{ l.toUpperCase() }}@if (x.text[l]) { ✓ } </a> }</div>
@@ -131,7 +132,19 @@ export class Notices implements OnInit {
   async ngOnInit() { await this.load(); }
   async load() { const r = await this.act.run(() => this.api.get('/api/notices')); if (r) this.list.set(r.notices); }
   async open(id: string) { this.prev.set(null); const r = await this.act.run(() => this.api.get(`/api/notices/${id}`)); if (r) this.d.set(r); }
-  openNew() { this.lang.set(this.i18n.lang() in { es: 1, ru: 1, en: 1 } ? this.i18n.lang() : 'es'); this.f.set(blank()); }
+  // Nuevo aviso: empieza con el texto de inicio de su tipo (es, en, ru). Si se cambia el tipo sin haber tocado el
+  // texto, se pone el del tipo nuevo.
+  openNew() { this.lang.set(this.i18n.lang() in { es: 1, ru: 1, en: 1 } ? this.i18n.lang() : 'es'); const x = blank(); this.fillStarter(x, x.kind); this.f.set(x); }
+  private fillStarter(x: any, kind: string) {
+    const st = NOTICE_STARTERS[kind] || {};
+    x.title = Object.fromEntries(Object.entries(st).map(([l, v]) => [l, v.title])); x.text = Object.fromEntries(Object.entries(st).map(([l, v]) => [l, v.text]));
+    x._starter = kind;
+  }
+  kindChanged(x: any) {
+    const prev = NOTICE_STARTERS[x._starter] || {};
+    const untouched = x._starter && Object.entries(prev).every(([l, v]) => (x.text[l] || '') === v.text && (x.title[l] || '') === v.title);
+    if (untouched || !this.hasText(x)) this.fillStarter(x, x.kind);
+  }
   async loadRefs() {
     const m = this.f()?.audience.mode;
     if (m === 'servers' && !this.panels().length) { const r = await this.api.get('/api/panels').catch(() => null); if (r) this.panels.set(r.panels); }
